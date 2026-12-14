@@ -12,6 +12,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -28,6 +30,7 @@ internal class PluginWorkerBridge(
     private val readService: () -> ProjectReadService?,
 ) {
     private val workerOrigin = "https://cotg-secure-bridge.cotg-secure-bridge.workers.dev"
+    private companion object { const val MAX_RESPONSE_BYTES = 128 * 1024 }
     private val store = PluginDeviceStore(context, pluginId)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val running = AtomicBoolean(false)
@@ -87,8 +90,9 @@ internal class PluginWorkerBridge(
             showMessage("الإضافة غير نشطة حالياً. فعّل الإضافة ثم أعد المحاولة.")
             return
         }
-        worker.execute {
-            try {
+        try {
+            worker.execute {
+                try {
                 val response = request(
                     "POST",
                     "/pair",
@@ -104,9 +108,12 @@ internal class PluginWorkerBridge(
                 }
                 store.save(response.getString("device_id"), response.getString("device_token"))
                 showMessage("تم اقتران إضافة CodeOnTheGo. ستبدأ معالجة طلبات القراءة أثناء تفعيل الإضافة.")
-            } catch (_: Exception) {
-                showMessage("تعذر إكمال الاقتران. تحقق من الاتصال وإعداد Worker.")
+                } catch (_: Exception) {
+                    showMessage("تعذر إكمال الاقتران. تحقق من الاتصال وإعداد Worker.")
+                }
             }
+        } catch (_: RejectedExecutionException) {
+            showMessage("الإضافة قيد الإيقاف. أعد تفعيلها ثم حاول مجدداً.")
         }
     }
 
@@ -180,6 +187,8 @@ internal class PluginWorkerBridge(
         val prefix = if (directory.isEmpty()) "" else "$directory/"
         val entries = LinkedHashMap<String, String>()
         service.listOpenFiles().forEach { file ->
+            // Do not disclose hidden paths (for example .env or .git entries), even as names.
+            if (file.path.split('/').any { it.startsWith(".") }) return@forEach
             if (!file.path.startsWith(prefix)) return@forEach
             val remainder = file.path.removePrefix(prefix)
             if (remainder.isEmpty()) return@forEach
@@ -229,7 +238,7 @@ internal class PluginWorkerBridge(
             }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val raw = stream?.use { readBounded(it, MAX_RESPONSE_BYTES) }.orEmpty()
             val parsed = if (raw.isBlank()) JSONObject() else JSONObject(raw)
             if (status !in 200..299 && !parsed.has("error")) {
                 parsed.put("error", "http_$status")
@@ -238,6 +247,21 @@ internal class PluginWorkerBridge(
         } finally {
             connection.disconnect()
         }
+    }
+
+    /** Read a bounded HTTP body so a malformed or hostile response cannot exhaust device memory. */
+    private fun readBounded(stream: java.io.InputStream, limit: Int): String {
+        val output = ByteArrayOutputStream(minOf(limit, 8192))
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= limit) { "worker_response_too_large" }
+            output.write(buffer, 0, count)
+        }
+        return output.toString(Charsets.UTF_8.name())
     }
 
     private fun showMessage(message: String) {
