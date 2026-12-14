@@ -13,7 +13,7 @@
         <meta-data android:name="plugin.description" android:value="Read-only, authenticated bridge between ChatGPT and the active CodeOnTheGo project." />
         <meta-data android:name="plugin.author" android:value="faditlili" />
         <meta-data android:name="plugin.main_class" android:value="com.cotg.securebridge.BridgePlugin" />
-        <meta-data android:name="plugin.min_ide_version" android:value="26.41" />
+        <meta-data android:name="plugin.min_ide_version" android:value="26.48" />
         <meta-data android:name="plugin.permissions" android:value="filesystem.read,network.access" />
         <meta-data android:name="plugin.icon_day" android:value="assets/icon_day.png" />
         <meta-data android:name="plugin.icon_night" android:value="assets/icon_night.png" />
