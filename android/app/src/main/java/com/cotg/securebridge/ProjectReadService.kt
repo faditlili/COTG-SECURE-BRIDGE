@@ -39,7 +39,7 @@ class ProjectReadService(
     }
 
     fun readOpenFile(relativePath: String): ReadFileResult {
-        require(relativePath.isNotBlank()) { "invalid_path" }
+        require(isValidRequestedPath(relativePath)) { "unsafe_path" }
         val root = projectRoot() ?: error("no_active_project")
         val target = File(root, relativePath)
         val safePath = safeRelativePath(root, target) ?: error("file_not_open_or_path_blocked")
@@ -91,6 +91,19 @@ class ProjectReadService(
         const val MAX_FILE_BYTES = 16 * 1024
         const val MAX_OPEN_FILES = 100
         const val MAX_PATH_LENGTH = 512
+
+        private fun isValidRequestedPath(path: String): Boolean {
+            if (path.isBlank() || path.length > MAX_PATH_LENGTH) return false
+            if (path.startsWith("/") || path.startsWith("\\\\") ||
+                path.contains('\\\\') || path.contains('\\u0000') || path.contains(':')) return false
+            val segments = path.split('/')
+            return segments.all { segment ->
+                segment.isNotBlank() && segment != "." && segment != ".." &&
+                    !segment.startsWith(".") &&
+                    !RESERVED_SEGMENTS.contains(segment.lowercase()) &&
+                    isAllowedName(segment)
+            }
+        }
 
         private val RESERVED_SEGMENTS = setOf(
             "build", "out", "target", "node_modules", "secrets", "secret",
