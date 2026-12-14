@@ -28,6 +28,7 @@ class MainActivity : Activity() {
  )
  private val sensitiveExtensions = Regex("\\.(?:pem|key|p8|p12|pfx|jks|keystore|ppk|der|mobileprovision|tfstate|tfstate\\.backup)$", RegexOption.IGNORE_CASE)
  private val sensitiveNamePattern = Regex("(?:^|[._-])(?:secret|secrets|credential|credentials|private[-_]?key|api[-_]?key|access[-_]?token|refresh[-_]?token|service[-_]?account)(?:[._-]|$)", RegexOption.IGNORE_CASE)
+ private val sensitiveExactNames = setOf(".npmrc",".pypirc",".netrc",".dockerconfigjson","id_rsa","id_ed25519","id_ecdsa","id_dsa","authorized_keys","known_hosts","google-services.json","firebase-adminsdk.json")
 
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
@@ -84,12 +85,15 @@ class MainActivity : Activity() {
   if(getSharedPreferences("bridge",0).getString("tree_uri",null)==null) return showMessage("اختر مجلد المشروع أولاً.")
   background {
    val headers=JSONObject().put("device_id",auth.getString("device_id")).put("device_token",auth.getString("device_token"))
-   val cmd=request("POST","/poll",JSONObject(),headers).optJSONObject("command")
+   val poll=request("POST","/poll",JSONObject(),headers)
+   if(poll.has("error")) return@background showMessage("تعذر استلام الطلب: "+poll.optString("error"))
+   val cmd=poll.optJSONObject("command")
    if(cmd==null) return@background showMessage("لا توجد طلبات معلقة.")
    val id=cmd.optLong("id")
    try {
     val result=executeReadCommand(cmd)
-    request("POST","/result",JSONObject().put("command_id",id).put("status","done").put("result",result),headers)
+    val ack=request("POST","/result",JSONObject().put("command_id",id).put("status","done").put("result",result),headers)
+    require(ack.optBoolean("ok")) { ack.optString("error","result_ack_failed") }
     showMessage("اكتمل الطلب رقم "+id)
    } catch(e:Exception) {
     request("POST","/result",JSONObject().put("command_id",id).put("status","failed").put("error",(e.message ?: "operation_failed").take(500)),headers)
@@ -148,7 +152,7 @@ class MainActivity : Activity() {
   if(name.any { it.code < 0x20 || it.code == 0x7f }) return false
   val normalized=name.lowercase()
   if(reservedNames.contains(normalized)) return false
-  if(setOf(".npmrc",".pypirc",".netrc",".dockerconfigjson","id_rsa","id_ed25519","id_ecdsa","id_dsa","authorized_keys","known_hosts","google-services.json","firebase-adminsdk.json").contains(normalized)) return false
+  if(sensitiveExactNames.contains(normalized)) return false
   if(sensitiveExtensions.containsMatchIn(name) || sensitiveNamePattern.containsMatchIn(name)) return false
   return !name.contains('/') && !name.contains('\\')
  }
@@ -168,11 +172,11 @@ class MainActivity : Activity() {
 
  private fun request(method:String,path:String,body:JSONObject?,auth:JSONObject?):JSONObject {
   val c=URL(worker+path).openConnection() as HttpURLConnection
-  c.requestMethod=method; c.connectTimeout=10000; c.readTimeout=15000; c.instanceFollowRedirects=false; c.useCaches=false
-  c.setRequestProperty("Accept","application/json")
-  if(auth!=null) { c.setRequestProperty("X-Device-Id",auth.getString("device_id")); c.setRequestProperty("Authorization","Bearer "+auth.getString("device_token")) }
-  if(body!=null) { c.doOutput=true; c.setRequestProperty("Content-Type","application/json"); c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) } }
   try {
+   c.requestMethod=method; c.connectTimeout=10000; c.readTimeout=15000; c.instanceFollowRedirects=false; c.useCaches=false
+   c.setRequestProperty("Accept","application/json")
+   if(auth!=null) { c.setRequestProperty("X-Device-Id",auth.getString("device_id")); c.setRequestProperty("Authorization","Bearer "+auth.getString("device_token")) }
+   if(body!=null) { c.doOutput=true; c.setRequestProperty("Content-Type","application/json"); c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) } }
    val code=c.responseCode
    val stream=if(code in 200..299) c.inputStream else c.errorStream
    val responseText=stream?.bufferedReader()?.use { it.readText() }.orEmpty()

@@ -44,6 +44,7 @@ test("sensitive credential files and key material are rejected", () => {
     "config/api-key.properties",
     "config/refresh_token.txt",
     "config/client-secret.json",
+    "keys/private.pem/archive.txt",
     ".npmrc",
     ".pypirc",
   ]) {

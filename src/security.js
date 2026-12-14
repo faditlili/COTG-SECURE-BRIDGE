@@ -34,7 +34,7 @@ export function safeRelativePath(value, allowRoot = false) {
   return parts.every((part, index) => {
     if (!part || part === "." || part === ".." || part.startsWith(".")) return false;
     if (RESERVED_SEGMENTS.has(part.toLowerCase())) return false;
-    if (index === parts.length - 1 && isSensitiveFileName(part)) return false;
+    if (isSensitiveFileName(part)) return false;
     return true;
   });
 }
