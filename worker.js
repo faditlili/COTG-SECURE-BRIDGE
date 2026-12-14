@@ -226,6 +226,8 @@ async function authorize(request, env) {
   }
 
   if (request.method !== "POST") return text("Method not allowed.", 405);
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== ORIGIN) return text("Cross-origin authorization is not allowed.", 403);
   const form = await request.formData().catch(() => null);
   const nonce = form?.get("nonce");
   if (typeof nonce !== "string" || !/^[a-f0-9]{48}$/.test(nonce)) return text("Invalid or expired consent request.", 400);

@@ -12,8 +12,8 @@
 - التحقق من Bearer token وaudience قبل استدعاء أدوات MCP.
 
 ## إعدادات مطلوبة قبل النشر
-1. أنشئ KV namespace مخصصاً لـ `OAUTH_KV`، ثم ضع ID في `wrangler.toml`. لا تستخدم namespace عشوائياً مشتركاً.
-2. أنشئ سر `MCP_OWNER_CODE` مستقلاً عن `PAIRING_CODE`. استخدم مولداً آمناً لقيمة عشوائية طويلة (32 محرفاً أو أكثر) واحفظها في مدير الأسرار فقط.
+1. أنشئ KV namespace مخصصاً عبر `npx wrangler kv namespace create OAUTH_KV`، ثم ضع ID الحقيقي في `wrangler.toml` مكان قيمة الصفر المؤقتة. لا تستخدم namespace عشوائياً مشتركاً.
+2. أنشئ سر `MCP_OWNER_CODE` مستقلاً عن `PAIRING_CODE` عبر `npx wrangler secret put MCP_OWNER_CODE`. أدخل قيمة عشوائية طويلة (32 محرفاً أو أكثر) في المطالبة التفاعلية واحفظها في مدير الأسرار فقط.
 3. لا تضع السر في ملفات المشروع أو Git أو رسائل المحادثة.
 4. شغّل `npm install` ثم `npm test`.
 5. اختبر Worker في بيئة اختبار منفصلة، بما فيها discovery وCIMD وPKCE ورفض السر الخاطئ وتدوير refresh tokens، قبل النشر.

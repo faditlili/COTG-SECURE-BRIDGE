@@ -21,9 +21,9 @@
 - رمز OAuth وبيانات الجهاز منفصلة؛ لا تضع الأسرار في Git أو المحادثة.
 
 ## إعداد OAuth قبل أي نشر
-1. أنشئ KV namespace مخصصاً لـ OAuth باسم `OAUTH_KV`.
-2. ضع معرف namespace في `wrangler.toml` مكان النص المؤقت.
-3. اضبط `MCP_OWNER_CODE` كسر Cloudflare منفصل عن `PAIRING_CODE`، وبقيمة عشوائية طويلة لا تقل عن 32 محرفاً.
+1. أنشئ KV namespace مخصصاً لـ OAuth باستخدام `npx wrangler kv namespace create OAUTH_KV`.
+2. ضع المعرف الحقيقي في `wrangler.toml` بدلاً من قيمة الصفر المؤقتة.
+3. اضبط `MCP_OWNER_CODE` كسر Cloudflare منفصل عن `PAIRING_CODE` باستخدام `npx wrangler secret put MCP_OWNER_CODE`؛ أدخل قيمة عشوائية طويلة لا تقل عن 32 محرفاً في المطالبة التفاعلية فقط.
 4. ثبّت الاعتماديات وشغّل الاختبارات.
 5. نفّذ اختباراً على Worker منفصل/بيئة اختبار قبل أي نشر إلى Worker الإنتاج.
 

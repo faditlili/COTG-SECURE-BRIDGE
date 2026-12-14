@@ -13,7 +13,7 @@ database_id = "652ba5e7-1617-4292-ac9c-847ed7f549de"
 # Do not deploy while the placeholder remains.
 [[kv_namespaces]]
 binding = "OAUTH_KV"
-id = "REPLACE_WITH_OAUTH_KV_NAMESPACE_ID"
+id = "00000000000000000000000000000000"
 
 # Secrets configured out-of-band only:
 # PAIRING_CODE (existing device pairing secret)
