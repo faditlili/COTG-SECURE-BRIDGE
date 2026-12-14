@@ -2,17 +2,18 @@ package com.cotg.securebridge
 
 import com.itsaky.androidide.plugins.IPlugin
 import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.services.IdeBuildService
+import com.itsaky.androidide.plugins.extensions.IProject
 import com.itsaky.androidide.plugins.services.IdeEditorService
 import com.itsaky.androidide.plugins.services.IdeProjectService
+import com.itsaky.androidide.plugins.services.ProjectLifecycleListener
+import java.io.File
 
 /**
  * CodeOnTheGo entry point.
  *
- * This first integration milestone only binds to documented IDE services.
- * It deliberately does not start background polling, read project files,
- * or execute Gradle tasks until the transport and authorization flow is
- * migrated to the plugin lifecycle.
+ * This milestone observes project lifecycle and exposes only project metadata
+ * to the plugin log. It does not read arbitrary files, modify project content,
+ * run commands, or start network polling.
  */
 class BridgePlugin : IPlugin {
     @Volatile
@@ -20,37 +21,96 @@ class BridgePlugin : IPlugin {
 
     private var projectService: IdeProjectService? = null
     private var editorService: IdeEditorService? = null
-    private var buildService: IdeBuildService? = null
+    private var lifecycleListener: ProjectLifecycleListener? = null
 
     override fun initialize(context: PluginContext): Boolean {
         pluginContext = context
         projectService = context.services.get(IdeProjectService::class.java)
         editorService = context.services.get(IdeEditorService::class.java)
-        buildService = context.services.get(IdeBuildService::class.java)
 
         context.logger.info(
             "Initialized; projectService=${projectService != null}, " +
-                "editorService=${editorService != null}, buildService=${buildService != null}"
+                "editorService=${editorService != null}"
         )
         return true
     }
 
     override fun activate(): Boolean {
         val context = pluginContext ?: return false
-        context.logger.info("Activated. Read-only IDE integration is ready.")
-        return true
+        val projects = projectService
+        if (projects == null) {
+            context.logger.warn("Project service is unavailable; activation is read-only but inactive.")
+            return false
+        }
+
+        return try {
+            val listener = object : ProjectLifecycleListener {
+                override fun onProjectOpened(projectDir: File) {
+                    context.logger.info("Project opened: ${safeProjectPath(projectDir)}")
+                    logCurrentProject()
+                }
+
+                override fun onProjectClosed(projectDir: File) {
+                    context.logger.info("Project closed: ${safeProjectPath(projectDir)}")
+                }
+            }
+            projects.addProjectLifecycleListener(listener)
+            lifecycleListener = listener
+            context.logger.info("Activated. Read-only project lifecycle monitoring is ready.")
+            logCurrentProject()
+            true
+        } catch (error: SecurityException) {
+            context.logger.error("Activation denied by IDE permission checks.", error)
+            false
+        } catch (error: Exception) {
+            context.logger.error("Could not activate project monitoring.", error)
+            false
+        }
     }
 
     override fun deactivate(): Boolean {
-        pluginContext?.logger?.info("Deactivated.")
+        val context = pluginContext
+        val listener = lifecycleListener
+        if (listener != null) {
+            try {
+                projectService?.removeProjectLifecycleListener(listener)
+            } catch (error: Exception) {
+                context?.logger?.warn("Could not unregister project listener cleanly.", error)
+            }
+        }
+        lifecycleListener = null
+        context?.logger?.info("Deactivated.")
         return true
     }
 
     override fun dispose() {
+        deactivate()
         pluginContext?.logger?.info("Disposing plugin resources.")
         projectService = null
         editorService = null
-        buildService = null
         pluginContext = null
     }
+
+    private fun logCurrentProject() {
+        val context = pluginContext ?: return
+        try {
+            val project: IProject = projectService?.getCurrentProject() ?: run {
+                context.logger.info("No active project is currently available.")
+                return
+            }
+            val root = safeProjectPath(project.rootDir)
+            val moduleNames = project.getModules().take(50).joinToString(", ") { it.name }
+            context.logger.info(
+                "Active project: name=${project.name}, type=${project.type}, " +
+                    "root=$root, modules=[$moduleNames]"
+            )
+        } catch (error: SecurityException) {
+            context.logger.error("Project metadata access denied.", error)
+        } catch (error: Exception) {
+            context.logger.warn("Could not read active project metadata.", error)
+        }
+    }
+
+    private fun safeProjectPath(path: File): String =
+        runCatching { path.canonicalPath }.getOrElse { path.absolutePath }
 }
