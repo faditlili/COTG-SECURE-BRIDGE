@@ -11,9 +11,9 @@ import java.io.File
 /**
  * CodeOnTheGo entry point.
  *
- * This milestone observes project lifecycle and exposes only project metadata
- * to the plugin log. It does not read arbitrary files, modify project content,
- * run commands, or start network polling.
+ * Observes project lifecycle and owns a bounded read-only service for files
+ * already open in the editor. It does not scan arbitrary directories, modify
+ * project content, run commands, or start network polling.
  */
 class BridgePlugin : IPlugin {
     @Volatile
