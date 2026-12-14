@@ -23,5 +23,6 @@ android {
 
 dependencies {
     compileOnly("com.itsaky.androidide:plugin-api:1.0.0")
+    compileOnly("androidx.fragment:fragment-ktx:1.6.2")
     implementation("androidx.documentfile:documentfile:1.0.1")
 }
