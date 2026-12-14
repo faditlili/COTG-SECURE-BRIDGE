@@ -69,7 +69,7 @@ const mcpTools = [
   },
   {
     name: "bridge_queue_list_dir",
-    description: "Queue a read-only directory listing on the explicitly selected paired device. First call bridge_list_devices and pass its device_id. Supply a relative path; use an empty path for the selected project root. Returns a command_id; then call bridge_get_command_result with the same device_id.",
+    description: "Queue a read-only directory listing on the explicitly selected paired device. First call bridge_list_devices and pass its device_id. SAF devices list the user-selected document tree; CodeOnTheGo IDE plugin devices list only entries inferred from files already open in the editor. Supply a relative path; use an empty path for the selected root. Returns a command_id; then call bridge_get_command_result with the same device_id.",
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     securitySchemes: [{ type: "oauth2", scopes: ["bridge:read"] }],
     inputSchema: {
@@ -84,7 +84,7 @@ const mcpTools = [
   },
   {
     name: "bridge_queue_read_file",
-    description: "Queue a read-only UTF-8 file read on the explicitly selected paired device. First call bridge_list_devices and pass its device_id. Hidden, credential, and build paths are blocked. Maximum 16 KiB.",
+    description: "Queue a read-only UTF-8 file read on the explicitly selected paired device. First call bridge_list_devices and pass its device_id. SAF devices read under the user-selected document tree; CodeOnTheGo IDE plugin devices can read only files already open in the IDE editor. Hidden, credential, and build paths are blocked. Maximum 16 KiB.",
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     securitySchemes: [{ type: "oauth2", scopes: ["bridge:read"] }],
     inputSchema: {
