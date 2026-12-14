@@ -93,21 +93,21 @@ internal class PluginWorkerBridge(
         try {
             worker.execute {
                 try {
-                val response = request(
-                    "POST",
-                    "/pair",
-                    JSONObject()
-                        .put("pairing_code", pairingCode)
-                        .put("device_name", "CodeOnTheGo IDE Plugin"),
-                    null
-                )
-                if (!response.optBoolean("ok")) {
-                    val error = response.optString("error", "pairing_failed")
-                    showMessage("فشل الاقتران: $error")
-                    return@execute
-                }
-                store.save(response.getString("device_id"), response.getString("device_token"))
-                showMessage("تم اقتران إضافة CodeOnTheGo. ستبدأ معالجة طلبات القراءة أثناء تفعيل الإضافة.")
+                    val response = request(
+                        "POST",
+                        "/pair",
+                        JSONObject()
+                            .put("pairing_code", pairingCode)
+                            .put("device_name", "CodeOnTheGo IDE Plugin"),
+                        null
+                    )
+                    if (!response.optBoolean("ok")) {
+                        val error = response.optString("error", "pairing_failed")
+                        showMessage("فشل الاقتران: $error")
+                        return@execute
+                    }
+                    store.save(response.getString("device_id"), response.getString("device_token"))
+                    showMessage("تم اقتران إضافة CodeOnTheGo. ستبدأ معالجة طلبات القراءة أثناء تفعيل الإضافة.")
                 } catch (_: Exception) {
                     showMessage("تعذر إكمال الاقتران. تحقق من الاتصال وإعداد Worker.")
                 }
