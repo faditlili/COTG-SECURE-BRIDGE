@@ -1,24 +1,40 @@
-# ربط ChatGPT عبر MCP
+# إعداد ربط ChatGPT عبر MCP
 
-## نقطة التطوير الحالية
-أضيفت نقطة POST /mcp باستخدام JSON-RPC وواجهات الأدوات:
-- bridge_list_devices
-- bridge_queue_list_dir
-- bridge_queue_read_file
-- bridge_get_command_result
+## نقطة MCP
+العنوان بعد اكتمال إعداد OAuth والنشر:
+`https://cotg-secure-bridge.cotg-secure-bridge.workers.dev/mcp`
 
-العمليات غير متزامنة: أداة القراءة تضع أمراً في D1 وتعيد command_id. يستلمه تطبيق Android عبر /poll، ثم يرسل النتيجة إلى /result. بعد ذلك يستعلم ChatGPT عن النتيجة.
+الـ Worker يستخدم حزمة Cloudflare الرسمية `@cloudflare/workers-oauth-provider@1.4.2` لتوفير:
+- OAuth authorization code مع PKCE S256.
+- protected resource metadata وauthorization server metadata.
+- CIMD client registration.
+- access/refresh tokens وتخزيناً محمياً في KV.
+- التحقق من Bearer token وaudience قبل استدعاء أدوات MCP.
 
-## تنبيه المصادقة
-النسخة الحالية تستخدم MCP_ACCESS_TOKEN ثابتاً كحاجز تطويري مؤقت. لا تعتبر هذه المصادقة متوافقة نهائياً مع إضافة خادم خاص في ChatGPT. توثيق OpenAI لخوادم MCP الخاصة يتطلب OAuth 2.1؛ لذلك يجب بناء authorization server، وواجهات discovery/authorize/token، وإدارة client/authorization codes/access tokens، ثم اختبار تدفق OAuth قبل ربط ChatGPT. لا تعطل المصادقة ولا تجعل أدوات قراءة الملفات عامة كحل مؤقت.
+## إعدادات مطلوبة قبل النشر
+1. أنشئ KV namespace مخصصاً لـ `OAUTH_KV`، ثم ضع ID في `wrangler.toml`. لا تستخدم namespace عشوائياً مشتركاً.
+2. أنشئ سر `MCP_OWNER_CODE` مستقلاً عن `PAIRING_CODE`. استخدم مولداً آمناً لقيمة عشوائية طويلة (32 محرفاً أو أكثر) واحفظها في مدير الأسرار فقط.
+3. لا تضع السر في ملفات المشروع أو Git أو رسائل المحادثة.
+4. شغّل `npm install` ثم `npm test`.
+5. اختبر Worker في بيئة اختبار منفصلة، بما فيها discovery وCIMD وPKCE ورفض السر الخاطئ وتدوير refresh tokens، قبل النشر.
 
-## تغييرات قاعدة البيانات
-تنفيذ OAuth يحتاج مخطط تخزين إضافياً لحالات authorization والعملاء والرموز أو مخزن آمن بديل. لم يتم تعديل D1 أو تطبيق أي migration. يجب مراجعة migration واختبارها على قاعدة منفصلة قبل لمس قاعدة الإنتاج.
+## موافقة المالك
+صفحة `/authorize` تعرض اسم العميل ونطاق القراءة وتطلب رمز المالك. تُخزّن حالة الموافقة nonce عشوائياً أحادي الاستخدام لمدة خمس دقائق. تُحد محاولات رمز المالك إلى خمس محاولات لكل عنوان IP في نافذة 15 دقيقة باستخدام KV. لا يتم قبول أي تفويض تلقائياً.
 
-## عنوان MCP بعد استكمال OAuth والنشر المصرح به
-https://cotg-secure-bridge.cotg-secure-bridge.workers.dev/mcp
+## أدوات MCP المتاحة
+- `bridge_list_devices`
+- `bridge_queue_list_dir`
+- `bridge_queue_read_file`
+- `bridge_get_command_result`
 
-وجود endpoint وحده لا ينشئ اتصال ChatGPT تلقائياً. بعد إكمال OAuth، يضاف الخادم من واجهة ChatGPT المخصصة لخوادم MCP، ثم يُثبّت ويُختبر.
+كل الأدوات معلّمة للقراءة فقط وتتطلب `bridge:read`. لا توجد أدوات كتابة أو حذف أو Shell.
 
-## حدود الإصدار الأول
-قراءة فقط، واستعراض مجلد وقراءة ملف محدود الحجم. لا Shell ولا Git ولا Gradle ولا كتابة ولا حذف ولا تشغيل اختبارات حتى يكتمل عميل Android وتُختبر قيود التنفيذ.
+## اتصال ChatGPT
+بعد تجهيز KV والسر ونشر Worker بإذن صريح:
+- أضف خادم MCP مخصصاً في واجهة ChatGPT على الويب.
+- استخدم عنوان `/mcp`.
+- اختر OAuth/CIMD عندما يعرضه معالج الإعداد.
+- أكمل الموافقة من صفحة Worker عبر HTTPS.
+- ثبّت التطبيق واختبر أداة عرض الأجهزة ثم طلب قراءة ملف غير حساس.
+
+لا يكفي وجود endpoint أو نجاح discovery لإثبات أن الاتصال يعمل؛ يجب اختبار التدفق الكامل.

@@ -1,21 +1,30 @@
 # COTG Secure Bridge
 
-جسر قراءة آمن بين ChatGPT وبيئة CodeOnTheGo عبر Cloudflare Worker وD1 وتطبيق Android مستقل.
+جسر قراءة آمن يربط ChatGPT ببيئة CodeOnTheGo عبر Cloudflare Worker وD1 وتطبيق Android مستقل.
 
-## الحالة الحالية
-- Worker موجود ويحتوي مسارات health/pair/poll/result ونقطة MCP أولية.
-- تطبيق Android أولي في مجلد android لاختيار مجلد SAF، وربط الجهاز، وطلب قراءة محدود.
-- لا يوجد نشر جديد إلى Cloudflare ضمن هذه التغييرات.
-- لا يوجد APK مبني أو اختبار بناء/تكامل ناجح موثق حتى الآن.
-- مصادقة MCP الحالية برمز Bearer ثابت هي مرحلة تطوير فقط؛ الربط النهائي بخادم ChatGPT الخاص يتطلب إكمال OAuth 2.1 واختباره وفق توثيق OpenAI.
-
-## الموارد الحالية
-- Worker: cotg-secure-bridge
-- Worker URL: https://cotg-secure-bridge.cotg-secure-bridge.workers.dev
-- D1: cotg-command-queue
-- D1 binding: DB
+## الحالة
+- تطبيق Android أولي في `android/` يتيح اختيار مجلد عبر Storage Access Framework.
+- عميل Android يقرن الجهاز ويستقبل طلبات قراءة محدودة فقط.
+- Worker يقدم MCP عبر `/mcp` مع OAuth 2.1 باستخدام حزمة Cloudflare الرسمية `@cloudflare/workers-oauth-provider`.
+- تسجيل عميل ChatGPT عبر CIMD مفعّل، مع PKCE وموارد OAuth discovery.
+- موافقة مالك الجسر مطلوبة لكل تفويض، باستخدام سر مستقل `MCP_OWNER_CODE`.
+- لا يوجد نشر Cloudflare جديد أو إنشاء KV namespace في هذه المرحلة.
+- لم يُبن APK ولم يكتمل اختبار تكامل ChatGPT ↔ Worker ↔ Android.
 
 ## الحدود الأمنية
-الإصدار الأول للقراءة فقط. لا ينفذ Shell أو Git أو Gradle، ولا يكتب أو يحذف ملفات. صلاحية الملفات محصورة في مجلد SAF يختاره المستخدم. لا تضع أسراراً أو رموز أجهزة في Git.
+- قراءة فقط: list_dir وread_file.
+- لا Shell ولا Git ولا Gradle ولا تنفيذ اختبارات عن بعد.
+- لا كتابة أو حذف أو تغيير ملفات.
+- المجلد الوحيد المسموح هو الذي يختاره المستخدم داخل تطبيق Android.
+- المسارات المخفية وملفات الأسرار ومجلدات البناء والمستودع الداخلي محظورة.
+- القراءة النصية القصوى 16 KiB لكل ملف.
+- رمز OAuth وبيانات الجهاز منفصلة؛ لا تضع الأسرار في Git أو المحادثة.
 
-راجع MCP_SETUP_AR.md وSECURITY_MODEL_AR.md قبل أي نشر.
+## إعداد OAuth قبل أي نشر
+1. أنشئ KV namespace مخصصاً لـ OAuth باسم `OAUTH_KV`.
+2. ضع معرف namespace في `wrangler.toml` مكان النص المؤقت.
+3. اضبط `MCP_OWNER_CODE` كسر Cloudflare منفصل عن `PAIRING_CODE`، وبقيمة عشوائية طويلة لا تقل عن 32 محرفاً.
+4. ثبّت الاعتماديات وشغّل الاختبارات.
+5. نفّذ اختباراً على Worker منفصل/بيئة اختبار قبل أي نشر إلى Worker الإنتاج.
+
+راجع `MCP_SETUP_AR.md` و`SECURITY_MODEL_AR.md` قبل النشر.
