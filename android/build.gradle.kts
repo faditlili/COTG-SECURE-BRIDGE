@@ -11,4 +11,5 @@ buildscript {
 
 plugins {
     id("com.android.application") apply false version "9.3.1"
+    id("com.android.library") apply false version "9.3.1"
 }
