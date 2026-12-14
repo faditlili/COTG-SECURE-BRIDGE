@@ -112,9 +112,9 @@ class MainActivity : Activity() {
   }
  }
 
- private fun ByteArray.readBytesBounded(limit:Int):ByteArray {
+ private fun java.io.InputStream.readBytesBounded(limit:Int):ByteArray {
   val out=java.io.ByteArrayOutputStream(); val buffer=ByteArray(4096); var total=0
-  while(true) { val n=this@readBytesBoundedInputPlaceholder(); if(n<0) break; total+=n; if(total>limit) error("file_exceeds_read_limit"); out.write(buffer,0,n) }
+  while(true) { val n=read(buffer); if(n<0) break; total+=n; if(total>limit) error("file_exceeds_read_limit"); out.write(buffer,0,n) }
   return out.toByteArray()
  }
 
