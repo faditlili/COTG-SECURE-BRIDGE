@@ -2,7 +2,7 @@ const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GE
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json; charset=utf-8"}});
 async function digest(value){const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return [...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,"0")).join("");}
 function randomHex(bytes=32){const data=new Uint8Array(bytes);crypto.getRandomValues(data);return [...data].map(b=>b.toString(16).padStart(2,"0")).join("");}
-function safeRelativePath(value){if(typeof value!=="string"||value.length<1||value.length>512||value.startsWith("/")||value.includes("\\\\")||value.includes("\\0"))return false;const parts=value.split("/");return parts.every(p=>p&&p!=="."&&p!==".."&&!p.startsWith(".")&&!/^(build|secrets?)$/i.test(p));}
+function safeRelativePath(value,allowRoot=false){if(typeof value!=="string"||value.length>(512)||(!allowRoot&&value.length===0)||value.startsWith("/")||value.includes("\\\\")||value.includes("\\0"))return false;if(value==="")return allowRoot;const parts=value.split("/");return parts.every(p=>p&&p!=="."&&p!==".."&&!p.startsWith(".")&&!/^(build|secrets?|credentials)$/i.test(p));}
 const allowedDeviceCommands=new Set(["list_dir","read_file"]);
 const mcpTools=[
 {name:"bridge_list_devices",description:"List active paired CodeOnTheGo devices (metadata only).",inputSchema:{type:"object",properties:{},additionalProperties:false}},
@@ -33,7 +33,7 @@ return mcpResult(id,{content:[{type:"text",text:JSON.stringify(rows.results||[])
 }
 if(name==="bridge_queue_list_dir"||name==="bridge_queue_read_file"){
 const path=args.path;
-if(typeof path!=="string"||path.length>512||path.startsWith("/")||path.includes("\\\\")||path.split("/").some(p=>p===".."||p.startsWith("."))||(name==="bridge_queue_read_file"&&path.length===0))return mcpError(id,-32602,"Unsafe relative path");
+if(!safeRelativePath(path,name==="bridge_queue_list_dir"))return mcpError(id,-32602,"Unsafe relative path");
 const device=await env.DB.prepare("SELECT id FROM devices WHERE active=1 ORDER BY last_seen DESC LIMIT 1").first();
 if(!device)return mcpError(id,-32001,"No paired active device");
 const kind=name==="bridge_queue_list_dir"?"list_dir":"read_file";
@@ -44,7 +44,7 @@ return mcpResult(id,{content:[{type:"text",text:JSON.stringify({command_id:inser
 }
 if(name==="bridge_get_command_result"){
 if(!Number.isSafeInteger(args.command_id)||args.command_id<1)return mcpError(id,-32602,"Invalid command_id");
-const row=await env.DB.prepare("SELECT id,status,result_json,error_text,created_at,completed_at FROM commands WHERE id=?").bind(args.command_id).first();
+const row=await env.DB.prepare("SELECT c.id,c.status,c.result_json,c.error_text,c.created_at,c.completed_at FROM commands c WHERE c.id=? AND c.device_id=(SELECT id FROM devices WHERE active=1 ORDER BY last_seen DESC LIMIT 1)").bind(args.command_id).first();
 if(!row)return mcpError(id,-32004,"Command not found");
 return mcpResult(id,{content:[{type:"text",text:JSON.stringify({id:row.id,status:row.status,result:row.result_json?JSON.parse(row.result_json):null,error:row.error_text,created_at:row.created_at,completed_at:row.completed_at})}]});
 }
@@ -81,7 +81,7 @@ await env.DB.prepare("UPDATE devices SET last_seen=? WHERE id=?").bind(now,devic
 if(!row)return json({command:null});
 let payload;try{payload=JSON.parse(row.payload_json);}catch{return json({error:"invalid_command_payload"},500);}
 if(!allowedDeviceCommands.has(row.kind)){await env.DB.prepare("UPDATE commands SET status='failed',error_text=? WHERE id=?").bind("unsupported command kind",row.id).run();return json({error:"unsupported_command"},400);}
-if(typeof payload.path!=="string"||payload.path.length>512||payload.path.startsWith("/")||payload.path.split("/").some(p=>p===".."||p.startsWith(".")))return json({error:"unsafe_path"},400);
+if(!safeRelativePath(payload.path,row.kind==="list_dir"))return json({error:"unsafe_path"},400);
 if(row.kind==="read_file"&&(!Number.isInteger(payload.max_bytes)||payload.max_bytes<1||payload.max_bytes>65536))return json({error:"invalid_read_limit"},400);
 return json({command:{id:row.id,kind:row.kind,payload,expires_at:row.expires_at}});
 }
