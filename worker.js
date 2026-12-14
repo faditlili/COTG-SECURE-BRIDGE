@@ -69,7 +69,7 @@ const mcpTools = [
   },
   {
     name: "bridge_queue_list_dir",
-    description: "Use this to list entries inside the project folder explicitly selected in the Android app. Supply a relative path; use an empty path for the selected project root. Returns a command_id; then call bridge_get_command_result.",
+    description: "Queue a read-only directory listing on the explicitly selected paired device. First call bridge_list_devices and pass its device_id. Supply a relative path; use an empty path for the selected project root. Returns a command_id; then call bridge_get_command_result with the same device_id.",
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     securitySchemes: [{ type: "oauth2", scopes: ["bridge:read"] }],
     inputSchema: {
@@ -84,7 +84,7 @@ const mcpTools = [
   },
   {
     name: "bridge_queue_read_file",
-    description: "Use this to read a small UTF-8 text file under the project folder explicitly selected in the Android app. Hidden, credential, and build paths are blocked. Maximum 16 KiB.",
+    description: "Queue a read-only UTF-8 file read on the explicitly selected paired device. First call bridge_list_devices and pass its device_id. Hidden, credential, and build paths are blocked. Maximum 16 KiB.",
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     securitySchemes: [{ type: "oauth2", scopes: ["bridge:read"] }],
     inputSchema: {
@@ -100,7 +100,7 @@ const mcpTools = [
   },
   {
     name: "bridge_get_command_result",
-    description: "Use this to retrieve the status and result of a previously queued read-only file operation.",
+    description: "Retrieve a read-only command result, scoped to the same explicit device_id used when queuing the command.",
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     securitySchemes: [{ type: "oauth2", scopes: ["bridge:read"] }],
     inputSchema: {
