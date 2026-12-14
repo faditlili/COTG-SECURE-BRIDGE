@@ -1,44 +1,21 @@
 # COTG Secure Bridge
 
-جسر اتصال بين تطبيق CodeOnTheGo وCloudflare Worker مع طابور أوامر محفوظ في D1.
+جسر قراءة آمن بين ChatGPT وبيئة CodeOnTheGo عبر Cloudflare Worker وD1 وتطبيق Android مستقل.
+
+## الحالة الحالية
+- Worker موجود ويحتوي مسارات health/pair/poll/result ونقطة MCP أولية.
+- تطبيق Android أولي في مجلد android لاختيار مجلد SAF، وربط الجهاز، وطلب قراءة محدود.
+- لا يوجد نشر جديد إلى Cloudflare ضمن هذه التغييرات.
+- لا يوجد APK مبني أو اختبار بناء/تكامل ناجح موثق حتى الآن.
+- مصادقة MCP الحالية برمز Bearer ثابت هي مرحلة تطوير فقط؛ الربط النهائي بخادم ChatGPT الخاص يتطلب إكمال OAuth 2.1 واختباره وفق توثيق OpenAI.
 
 ## الموارد الحالية
+- Worker: cotg-secure-bridge
+- Worker URL: https://cotg-secure-bridge.cotg-secure-bridge.workers.dev
+- D1: cotg-command-queue
+- D1 binding: DB
 
-- Worker: `cotg-secure-bridge`
-- عنوان Worker: https://cotg-secure-bridge.cotg-secure-bridge.workers.dev
-- قاعدة D1: `cotg-command-queue`
-- Binding: `DB`
-- ملف المصدر: `worker.js`
-- مخطط قاعدة البيانات: `schema.sql`
+## الحدود الأمنية
+الإصدار الأول للقراءة فقط. لا ينفذ Shell أو Git أو Gradle، ولا يكتب أو يحذف ملفات. صلاحية الملفات محصورة في مجلد SAF يختاره المستخدم. لا تضع أسراراً أو رموز أجهزة في Git.
 
-## نقاط API
-
-- `GET /health`: فحص حالة الخدمة.
-- `POST /pair`: ربط جهاز باستخدام رمز اقتران لمرة واحدة.
-- `POST /poll`: استلام أمر من الطابور بعد التحقق من هوية الجهاز.
-- `POST /result`: إرسال نتيجة الأمر.
-
-## أنواع الأوامر المقبولة من Worker
-
-`list_dir`, `read_file`, `git_status`, `gradle_version`, `gradle_tasks`.
-
-**تنبيه أمني:** Worker هنا طبقة نقل/طابور فقط، ولا ينفذ أوامر shell. يجب أن يفرض عميل CodeOnTheGo قيوداً مستقلة على جذر المشروع، وقراءة الملفات المسموح بها، ومنع المسارات الحساسة. لا توسّع قائمة الأوامر إلى تنفيذ shell عام.
-
-## الأسرار
-
-- قيمة `PAIRING_CODE` محفوظة كـ Cloudflare Worker Secret.
-- لا تضع قيمة الرمز أو device tokens أو مفاتيح API في Git.
-- لإعداد السر باستخدام Wrangler: `npx wrangler secret put PAIRING_CODE`.
-- لا تشغّل الأمر إلا عند الحاجة إلى تدوير السر، وأدخل القيمة في الطرفية الآمنة.
-
-## إعداد Wrangler
-
-يعكس `wrangler.toml` اسم Worker وD1 binding ومعرّف قاعدة البيانات الحالية. لا يحتوي على أسرار.
-
-## قاعدة البيانات
-
-`schema.sql` يوثق الجداول والفهرس كما تمت قراءتها من قاعدة D1 الحالية. لا تطبق أوامر الإنشاء على قاعدة الإنتاج القائمة؛ الملف مخصص للتوثيق وإعادة الإنشاء في قاعدة جديدة فقط.
-
-## حدود هذه المستودع
-
-هذا المستودع يحتوي ملفات المصدر والإعدادات غير السرية. لا يحتوي على تطبيق Android أو بيانات اعتماد الجهاز. لا يتم نشر Worker أو تعديل D1 بمجرد رفع الملفات إلى GitHub.
+راجع MCP_SETUP_AR.md وSECURITY_MODEL_AR.md قبل أي نشر.
