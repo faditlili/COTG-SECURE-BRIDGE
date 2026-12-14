@@ -94,8 +94,8 @@ class ProjectReadService(
 
         private fun isValidRequestedPath(path: String): Boolean {
             if (path.isBlank() || path.length > MAX_PATH_LENGTH) return false
-            if (path.startsWith("/") || path.startsWith("\\\\") ||
-                path.contains('\\\\') || path.contains('\\u0000') || path.contains(':')) return false
+            if (path.startsWith("/") || path.contains('\\') ||
+                path.contains('\u0000') || path.contains(':')) return false
             val segments = path.split('/')
             return segments.all { segment ->
                 segment.isNotBlank() && segment != "." && segment != ".." &&
