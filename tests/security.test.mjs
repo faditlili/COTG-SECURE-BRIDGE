@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { constantTimeEqual, escapeHtml, safeRelativePath } from "../src/security.js";
+import { constantTimeEqual, escapeHtml, isSensitiveFileName, safeRelativePath } from "../src/security.js";
 
 test("safeRelativePath accepts ordinary project-relative paths", () => {
   assert.equal(safeRelativePath("app/src/MainActivity.kt"), true);
@@ -24,11 +24,52 @@ test("safeRelativePath rejects traversal, absolute, hidden, reserved, and malfor
     ".gradle/caches",
     "credentials/token.json",
     "folder\\file.txt",
-    "bad\u0000name",
+    "bad\0name",
     "a".repeat(513),
   ]) {
     assert.equal(safeRelativePath(value), false, JSON.stringify(value));
   }
+});
+
+test("sensitive credential files and key material are rejected", () => {
+  for (const value of [
+    "release.keystore",
+    "signing/upload-key.jks",
+    "certs/client.p12",
+    "keys/private.pem",
+    "keys/id_rsa",
+    "keys/id_ed25519",
+    "config/service-account.json",
+    "config/google-services.json",
+    "config/api-key.properties",
+    "config/refresh_token.txt",
+    "config/client-secret.json",
+    ".npmrc",
+    ".pypirc",
+  ]) {
+    assert.equal(safeRelativePath(value), false, value);
+  }
+});
+
+test("reserved directories are rejected case-insensitively", () => {
+  for (const value of [
+    "Build/outputs/app.apk",
+    "NODE_MODULES/package/index.js",
+    ".ssh/known_hosts",
+    ".aws/config",
+    ".wrangler/state.json",
+    ".terraform/terraform.tfstate",
+    "target/classes/Main.class",
+  ]) {
+    assert.equal(safeRelativePath(value), false, value);
+  }
+});
+
+test("isSensitiveFileName is conservative and case-insensitive", () => {
+  assert.equal(isSensitiveFileName("Release.KEYSTORE"), true);
+  assert.equal(isSensitiveFileName("service_account.JSON"), true);
+  assert.equal(isSensitiveFileName("MainActivity.kt"), false);
+  assert.equal(isSensitiveFileName("README.md"), false);
 });
 
 test("escapeHtml encodes all HTML-sensitive characters", () => {

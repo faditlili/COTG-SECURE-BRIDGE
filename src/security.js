@@ -1,14 +1,29 @@
 const encoder = new TextEncoder();
 
 const RESERVED_SEGMENTS = new Set([
-  "build",
-  "secrets",
-  "secret",
-  "credentials",
-  ".git",
-  ".gradle",
-  ".idea",
+  "build", "out", "target", "node_modules",
+  "secrets", "secret", "credentials", "credential",
+  ".git", ".gradle", ".idea", ".ssh", ".aws", ".azure",
+  ".gnupg", ".wrangler", ".terraform",
 ]);
+
+const SENSITIVE_NAMES = new Set([
+  ".npmrc", ".pypirc", ".netrc", ".dockerconfigjson",
+  "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
+  "authorized_keys", "known_hosts",
+  "google-services.json", "firebase-adminsdk.json",
+]);
+
+const SENSITIVE_EXTENSIONS = /\.(?:pem|key|p8|p12|pfx|jks|keystore|ppk|der|mobileprovision|tfstate|tfstate\.backup)$/i;
+const SENSITIVE_NAME_PATTERN = /(?:^|[._-])(?:secret|secrets|credential|credentials|private[-_]?key|api[-_]?key|access[-_]?token|refresh[-_]?token|service[-_]?account)(?:[._-]|$)/i;
+
+export function isSensitiveFileName(value) {
+  if (typeof value !== "string" || value.length === 0) return true;
+  const name = value.toLowerCase();
+  return SENSITIVE_NAMES.has(name) ||
+    SENSITIVE_EXTENSIONS.test(name) ||
+    SENSITIVE_NAME_PATTERN.test(name);
+}
 
 export function safeRelativePath(value, allowRoot = false) {
   if (typeof value !== "string" || value.length > 512) return false;
@@ -16,9 +31,11 @@ export function safeRelativePath(value, allowRoot = false) {
   if (value.startsWith("/") || value.includes("\\") || value.includes("\0")) return false;
 
   const parts = value.split("/");
-  return parts.every((part) => {
+  return parts.every((part, index) => {
     if (!part || part === "." || part === ".." || part.startsWith(".")) return false;
-    return !RESERVED_SEGMENTS.has(part.toLowerCase());
+    if (RESERVED_SEGMENTS.has(part.toLowerCase())) return false;
+    if (index === parts.length - 1 && isSensitiveFileName(part)) return false;
+    return true;
   });
 }
 

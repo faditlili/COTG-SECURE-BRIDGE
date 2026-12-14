@@ -13,12 +13,21 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : Activity() {
  private val worker = "https://cotg-secure-bridge.cotg-secure-bridge.workers.dev"
  private val secrets = SecretStore()
  private lateinit var status: TextView
- @Volatile private var busy = false
+ private val busy = AtomicBoolean(false)
+ private val reservedNames = setOf(
+  "build", "out", "target", "node_modules", "secrets", "secret", "credentials", "credential",
+  ".git", ".gradle", ".idea", ".ssh", ".aws", ".azure", ".gnupg", ".wrangler", ".terraform"
+ )
+ private val sensitiveExtensions = Regex("\\.(?:pem|key|p8|p12|pfx|jks|keystore|ppk|der|mobileprovision|tfstate|tfstate\\.backup)$", RegexOption.IGNORE_CASE)
+ private val sensitiveNamePattern = Regex("(?:^|[._-])(?:secret|secrets|credential|credentials|private[-_]?key|api[-_]?key|access[-_]?token|refresh[-_]?token|service[-_]?account)(?:[._-]|$)", RegexOption.IGNORE_CASE)
 
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
@@ -45,9 +54,14 @@ class MainActivity : Activity() {
   if(requestCode==4101 && resultCode==RESULT_OK) {
    val uri=data?.data ?: return
    val readFlag=data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
-   contentResolver.takePersistableUriPermission(uri,readFlag)
-   getSharedPreferences("bridge",0).edit().putString("tree_uri",uri.toString()).apply()
-   status.text=stateText()
+   if(readFlag==0) return showMessage("لم يمنح مدير الملفات صلاحية القراءة.")
+   try {
+    contentResolver.takePersistableUriPermission(uri,readFlag)
+    val selected=DocumentFile.fromTreeUri(this,uri)
+    require(selected?.isDirectory==true) { "invalid_project_folder" }
+    getSharedPreferences("bridge",0).edit().putString("tree_uri",uri.toString()).apply()
+    status.text=stateText()
+   } catch (_:Exception) { showMessage("تعذر حفظ صلاحية المجلد. أعد اختياره.") }
   }
  }
 
@@ -101,12 +115,15 @@ class MainActivity : Activity() {
    }
    "read_file" -> {
     require(node.isFile && safeName(node.name)) { "not_a_regular_file" }
-    val limit=payload.optInt("max_bytes",16384).coerceIn(1,16384)
-    require(node.length()<=limit) { "file_exceeds_read_limit" }
+    val limit=payload.optInt("max_bytes",16384)
+    require(limit in 1..16384) { "invalid_read_limit" }
+    require(node.length()<0 || node.length()<=limit) { "file_exceeds_read_limit" }
     val bytes=contentResolver.openInputStream(node.uri)?.use { it.readBytesBounded(limit+1) } ?: error("file_open_failed")
     require(bytes.size<=limit) { "file_exceeds_read_limit" }
     require(!bytes.contains(0.toByte())) { "binary_file_rejected" }
-    JSONObject().put("path",path).put("content",String(bytes,Charsets.UTF_8)).put("bytes",bytes.size)
+    val content=Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString()
+    require(!containsSensitiveMaterial(content)) { "sensitive_content_blocked" }
+    JSONObject().put("path",path).put("content",content).put("bytes",bytes.size)
    }
    else -> error("unsupported_command")
   }
@@ -128,27 +145,46 @@ class MainActivity : Activity() {
 
  private fun safeName(name:String?):Boolean {
   if(name.isNullOrBlank() || name.startsWith(".")) return false
-  if(listOf("build",".git",".gradle",".env","secrets","credentials").any { it.equals(name,true) }) return false
+  if(name.any { it.code < 0x20 || it.code == 0x7f }) return false
+  val normalized=name.lowercase()
+  if(reservedNames.contains(normalized)) return false
+  if(setOf(".npmrc",".pypirc",".netrc",".dockerconfigjson","id_rsa","id_ed25519","id_ecdsa","id_dsa","authorized_keys","known_hosts","google-services.json","firebase-adminsdk.json").contains(normalized)) return false
+  if(sensitiveExtensions.containsMatchIn(name) || sensitiveNamePattern.containsMatchIn(name)) return false
   return !name.contains('/') && !name.contains('\\')
+ }
+
+ private fun containsSensitiveMaterial(value:String):Boolean {
+  val patterns=listOf(
+   Regex("-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----"),
+   Regex("\\bgh[pousr]_[A-Za-z0-9_]{20,}\\b"),
+   Regex("\\bAKIA[0-9A-Z]{16}\\b"),
+   Regex("\\bAIza[0-9A-Za-z_-]{35}\\b"),
+   Regex("\\bxox[baprs]-[A-Za-z0-9-]{10,}\\b")
+  )
+  return patterns.any { it.containsMatchIn(value) }
  }
 
  private fun credentials():JSONObject?=try { secrets.load(this)?.let { JSONObject(it) } } catch (_:Exception) { null }
 
  private fun request(method:String,path:String,body:JSONObject?,auth:JSONObject?):JSONObject {
   val c=URL(worker+path).openConnection() as HttpURLConnection
-  c.requestMethod=method; c.connectTimeout=10000; c.readTimeout=15000
+  c.requestMethod=method; c.connectTimeout=10000; c.readTimeout=15000; c.instanceFollowRedirects=false; c.useCaches=false
   c.setRequestProperty("Accept","application/json")
   if(auth!=null) { c.setRequestProperty("X-Device-Id",auth.getString("device_id")); c.setRequestProperty("Authorization","Bearer "+auth.getString("device_token")) }
   if(body!=null) { c.doOutput=true; c.setRequestProperty("Content-Type","application/json"); c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) } }
-  val stream=if(c.responseCode in 200..299) c.inputStream else c.errorStream
-  val text=stream?.bufferedReader()?.use { it.readText() }.orEmpty(); c.disconnect()
-  return if(text.isBlank()) JSONObject() else JSONObject(text)
+  try {
+   val code=c.responseCode
+   val stream=if(code in 200..299) c.inputStream else c.errorStream
+   val responseText=stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+   val parsed=if(responseText.isBlank()) JSONObject() else JSONObject(responseText)
+   if(code !in 200..299 && !parsed.has("error")) parsed.put("error","http_$code")
+   return parsed
+  } finally { c.disconnect() }
  }
 
  private fun background(task:()->Unit) {
-  if(busy) return
-  busy=true
-  Thread { try { task() } catch (_:Exception) { showMessage("حدث خطأ في الاتصال أو المعالجة.") } finally { busy=false } }.start()
+  if(!busy.compareAndSet(false,true)) return
+  Thread { try { task() } catch (_:Exception) { showMessage("حدث خطأ في الاتصال أو المعالجة.") } finally { busy.set(false) } }.start()
  }
  private fun showMessage(message:String) { runOnUiThread { status.text=stateText()+"\n"+message } }
 }

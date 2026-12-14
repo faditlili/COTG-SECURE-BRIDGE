@@ -169,8 +169,12 @@ async function handleMcp(request, env, authProps) {
 
     if (name === "bridge_get_command_result") {
       if (!Number.isSafeInteger(args.command_id) || args.command_id < 1) return mcpError(id, -32602, "Invalid command_id");
+      const now = new Date().toISOString();
+      await env.DB.prepare(
+        "UPDATE commands SET status='expired' WHERE id=? AND expires_at<=? AND status IN ('queued','leased')"
+      ).bind(args.command_id, now).run();
       const row = await env.DB.prepare(
-        "SELECT c.id,c.status,c.result_json,c.error_text,c.created_at,c.completed_at FROM commands c WHERE c.id=? AND c.device_id=(SELECT id FROM devices WHERE active=1 ORDER BY last_seen DESC LIMIT 1)"
+        "SELECT c.id,c.status,c.result_json,c.error_text,c.created_at,c.completed_at FROM commands c WHERE c.id=?"
       ).bind(args.command_id).first();
       if (!row) return mcpError(id, -32004, "Command not found");
       const result = {
@@ -227,7 +231,7 @@ async function authorize(request, env) {
 
   if (request.method !== "POST") return text("Method not allowed.", 405);
   const origin = request.headers.get("Origin");
-  if (origin && origin !== ORIGIN) return text("Cross-origin authorization is not allowed.", 403);
+  if (origin !== ORIGIN) return text("Cross-origin authorization is not allowed.", 403);
   const form = await request.formData().catch(() => null);
   const nonce = form?.get("nonce");
   if (typeof nonce !== "string" || !/^[a-f0-9]{48}$/.test(nonce)) return text("Invalid or expired consent request.", 400);
@@ -324,7 +328,7 @@ async function handleDeviceApi(request, env) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const deviceId = request.headers.get("X-Device-Id") || "";
   const bearer = request.headers.get("Authorization") || "";
-  if (!/^[a-zA-Z0-9_-]{1,64}$/.test(deviceId) || !bearer.startsWith("Bearer ") || bearer.length < 40) {
+  if (!/^cotg_[a-f0-9]{16}$/.test(deviceId) || !/^Bearer [a-f0-9]{64}$/.test(bearer)) {
     return json({ error: "unauthorized" }, 401);
   }
   const tokenHash = await digest(bearer.slice(7));
@@ -364,14 +368,18 @@ async function handleDeviceApi(request, env) {
   if (!body || !Number.isSafeInteger(body.command_id) || !["done", "failed"].includes(body.status)) {
     return json({ error: "invalid_result" }, 400);
   }
+  if (body.result !== undefined && body.result !== null &&
+    (typeof body.result !== "object" || Array.isArray(body.result))) {
+    return json({ error: "invalid_result_payload" }, 400);
+  }
   const resultText = JSON.stringify(body.result ?? null);
   const errorText = typeof body.error === "string" ? body.error.slice(0, 1000) : null;
-  if (resultText.length > 100000) return json({ error: "result_too_large" }, 413);
+  if (new TextEncoder().encode(resultText).byteLength > 100000) return json({ error: "result_too_large" }, 413);
   const now = new Date().toISOString();
   const update = await env.DB.prepare(
-    "UPDATE commands SET status=?,completed_at=?,result_json=?,error_text=? WHERE id=? AND device_id=? AND status='leased'"
-  ).bind(body.status, now, resultText, errorText, body.command_id, deviceId).run();
-  if (!update.meta || update.meta.changes !== 1) return json({ error: "command_not_leased" }, 409);
+    "UPDATE commands SET status=?,completed_at=?,result_json=?,error_text=? WHERE id=? AND device_id=? AND status='leased' AND expires_at>?"
+  ).bind(body.status, now, resultText, errorText, body.command_id, deviceId, now).run();
+  if (!update.meta || update.meta.changes !== 1) return json({ error: "command_not_leased_or_expired" }, 409);
   await env.DB.prepare("UPDATE devices SET last_seen=? WHERE id=?").bind(now, deviceId).run();
   return json({ ok: true });
 }
