@@ -2,12 +2,12 @@ const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GE
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json; charset=utf-8"}});
 async function digest(value){const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return [...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,"0")).join("");}
 function randomHex(bytes=32){const data=new Uint8Array(bytes);crypto.getRandomValues(data);return [...data].map(b=>b.toString(16).padStart(2,"0")).join("");}
-function safeRelativePath(value,allowRoot=false){if(typeof value!=="string"||value.length>(512)||(!allowRoot&&value.length===0)||value.startsWith("/")||value.includes("\\\\")||value.includes("\\0"))return false;if(value==="")return allowRoot;const parts=value.split("/");return parts.every(p=>p&&p!=="."&&p!==".."&&!p.startsWith(".")&&!/^(build|secrets?|credentials)$/i.test(p));}
+function safeRelativePath(value,allowRoot=false){if(typeof value!=="string"||value.length>(512)||(!allowRoot&&value.length===0)||value.startsWith("/")||value.includes("\\")||value.includes("\\0"))return false;if(value==="")return allowRoot;const parts=value.split("/");return parts.every(p=>p&&p!=="."&&p!==".."&&!p.startsWith(".")&&!/^(build|secrets?|credentials)$/i.test(p));}
 const allowedDeviceCommands=new Set(["list_dir","read_file"]);
 const mcpTools=[
 {name:"bridge_list_devices",description:"List active paired CodeOnTheGo devices (metadata only).",inputSchema:{type:"object",properties:{},additionalProperties:false}},
 {name:"bridge_queue_list_dir",description:"Queue a read-only directory listing on the paired device. Returns command_id; poll bridge_get_command_result.",inputSchema:{type:"object",properties:{path:{type:"string",description:"Relative path under selected project root."}},required:["path"],additionalProperties:false}},
-{name:"bridge_queue_read_file",description:"Queue a bounded UTF-8 read under the selected project root. Hidden and internal paths are blocked.",inputSchema:{type:"object",properties:{path:{type:"string"},max_bytes:{type:"integer",minimum:1,maximum:65536,default:16384}},required:["path"],additionalProperties:false}},
+{name:"bridge_queue_read_file",description:"Queue a bounded UTF-8 read under the selected project root. Hidden and internal paths are blocked.",inputSchema:{type:"object",properties:{path:{type:"string"},max_bytes:{type:"integer",minimum:1,maximum:16384,default:16384}},required:["path"],additionalProperties:false}},
 {name:"bridge_get_command_result",description:"Get status/result for a queued bridge command.",inputSchema:{type:"object",properties:{command_id:{type:"integer",minimum:1}},required:["command_id"],additionalProperties:false}}
 ];
 function mcpResult(id,result){return json({jsonrpc:"2.0",id,result});}
@@ -37,7 +37,7 @@ if(!safeRelativePath(path,name==="bridge_queue_list_dir"))return mcpError(id,-32
 const device=await env.DB.prepare("SELECT id FROM devices WHERE active=1 ORDER BY last_seen DESC LIMIT 1").first();
 if(!device)return mcpError(id,-32001,"No paired active device");
 const kind=name==="bridge_queue_list_dir"?"list_dir":"read_file";
-const payload=kind==="list_dir"?{path}:{path,max_bytes:Math.min(65536,Math.max(1,Number.isInteger(args.max_bytes)?args.max_bytes:16384))};
+const payload=kind==="list_dir"?{path}:{path,max_bytes:Math.min(16384,Math.max(1,Number.isInteger(args.max_bytes)?args.max_bytes:16384))};
 const now=new Date(),expires=new Date(now.getTime()+5*60*1000).toISOString();
 const inserted=await env.DB.prepare("INSERT INTO commands (device_id,kind,payload_json,status,created_at,expires_at) VALUES (?,?,?,'queued',?,?) RETURNING id").bind(device.id,kind,JSON.stringify(payload),now.toISOString(),expires).first();
 return mcpResult(id,{content:[{type:"text",text:JSON.stringify({command_id:inserted.id,status:"queued",expires_at:expires})}]});
@@ -82,13 +82,13 @@ if(!row)return json({command:null});
 let payload;try{payload=JSON.parse(row.payload_json);}catch{return json({error:"invalid_command_payload"},500);}
 if(!allowedDeviceCommands.has(row.kind)){await env.DB.prepare("UPDATE commands SET status='failed',error_text=? WHERE id=?").bind("unsupported command kind",row.id).run();return json({error:"unsupported_command"},400);}
 if(!safeRelativePath(payload.path,row.kind==="list_dir"))return json({error:"unsafe_path"},400);
-if(row.kind==="read_file"&&(!Number.isInteger(payload.max_bytes)||payload.max_bytes<1||payload.max_bytes>65536))return json({error:"invalid_read_limit"},400);
+if(row.kind==="read_file"&&(!Number.isInteger(payload.max_bytes)||payload.max_bytes<1||payload.max_bytes>16384))return json({error:"invalid_read_limit"},400);
 return json({command:{id:row.id,kind:row.kind,payload,expires_at:row.expires_at}});
 }
 const body=await request.json().catch(()=>null);
 if(!body||!Number.isSafeInteger(body.command_id)||!["done","failed"].includes(body.status))return json({error:"invalid_result"},400);
 const resultText=JSON.stringify(body.result??null),errorText=typeof body.error==="string"?body.error.slice(0,1000):null;
-if(resultText.length>16000)return json({error:"result_too_large"},413);
+if(resultText.length>100000)return json({error:"result_too_large"},413);
 const now=new Date().toISOString();
 const update=await env.DB.prepare("UPDATE commands SET status=?,completed_at=?,result_json=?,error_text=? WHERE id=? AND device_id=? AND status='leased'").bind(body.status,now,resultText,errorText,body.command_id,deviceId).run();
 if(!update.meta||update.meta.changes!==1)return json({error:"command_not_leased"},409);

@@ -101,7 +101,7 @@ class MainActivity : Activity() {
    }
    "read_file" -> {
     require(node.isFile && safeName(node.name)) { "not_a_regular_file" }
-    val limit=payload.optInt("max_bytes",16384).coerceIn(1,65536)
+    val limit=payload.optInt("max_bytes",16384).coerceIn(1,16384)
     require(node.length()<=limit) { "file_exceeds_read_limit" }
     val bytes=contentResolver.openInputStream(node.uri)?.use { it.readBytesBounded(limit+1) } ?: error("file_open_failed")
     require(bytes.size<=limit) { "file_exceeds_read_limit" }
