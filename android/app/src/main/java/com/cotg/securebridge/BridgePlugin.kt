@@ -1,7 +1,7 @@
 package com.cotg.securebridge
 
 import com.itsaky.androidide.plugins.extensions.UIExtension
-import com.itsaky.androidide.plugins.extensions.MenuItem
+import com.itsaky.androidide.plugins.extensions.TabItem
 import com.itsaky.androidide.plugins.PluginContext
 import com.itsaky.androidide.plugins.extensions.IProject
 import com.itsaky.androidide.plugins.services.IdeEditorService
@@ -115,11 +115,18 @@ class BridgePlugin : UIExtension {
         pluginContext = null
     }
 
-    override fun getMainMenuItems(): List<MenuItem> = listOf(
-        MenuItem(
-            id = "cotg_secure_bridge_pair",
-            title = "ربط جسر القراءة",
-            action = { workerBridge?.showPairingDialog() }
+    override fun getEditorTabs(): List<TabItem> = listOf(
+        TabItem(
+            id = "cotg_secure_bridge_settings",
+            title = "Secure Bridge",
+            fragmentFactory = {
+                BridgeSettingsFragment().apply {
+                    onPairRequested = { dialogContext ->
+                        workerBridge?.showPairingDialog(dialogContext)
+                    }
+                }
+            },
+            order = 90
         )
     )
 
