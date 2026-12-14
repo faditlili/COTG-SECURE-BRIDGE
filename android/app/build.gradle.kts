@@ -1,3 +1,27 @@
-plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
-android { namespace = "com.cotg.securebridge"; compileSdk = 35; defaultConfig { applicationId = "com.cotg.securebridge"; minSdk = 26; targetSdk = 35; versionCode = 1; versionName = "0.1.0" } }
-dependencies { implementation("androidx.documentfile:documentfile:1.0.1") }
+plugins {
+    id("com.android.application")
+    id("com.itsaky.androidide.plugins.build") version "1.0.0"
+}
+
+pluginBuilder {
+    pluginName = "COTG-SECURE-BRIDGE"
+    pluginVersion = "0.2.0"
+}
+
+android {
+    namespace = "com.cotg.securebridge"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.cotg.securebridge"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+}
+
+dependencies {
+    compileOnly("com.itsaky.androidide:plugin-api:1.0.0")
+    implementation("androidx.documentfile:documentfile:1.0.1")
+}
