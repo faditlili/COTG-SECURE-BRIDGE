@@ -22,15 +22,24 @@ class BridgePlugin : IPlugin {
     private var projectService: IdeProjectService? = null
     private var editorService: IdeEditorService? = null
     private var lifecycleListener: ProjectLifecycleListener? = null
+    private var projectReadService: ProjectReadService? = null
 
     override fun initialize(context: PluginContext): Boolean {
         pluginContext = context
         projectService = context.services.get(IdeProjectService::class.java)
         editorService = context.services.get(IdeEditorService::class.java)
 
+        if (projectService != null && editorService != null) {
+            projectReadService = ProjectReadService(
+                projectProvider = { projectService?.getCurrentProject() },
+                editorService = editorService!!
+            )
+        }
+
         context.logger.info(
             "Initialized; projectService=${projectService != null}, " +
-                "editorService=${editorService != null}"
+                "editorService=${editorService != null}, " +
+                "readService=${projectReadService != null}"
         )
         return true
     }
@@ -58,6 +67,7 @@ class BridgePlugin : IPlugin {
             lifecycleListener = listener
             context.logger.info("Activated. Read-only project lifecycle monitoring is ready.")
             logCurrentProject()
+            logOpenFileCount()
             true
         } catch (error: SecurityException) {
             context.logger.error("Activation denied by IDE permission checks.", error)
@@ -86,6 +96,7 @@ class BridgePlugin : IPlugin {
     override fun dispose() {
         deactivate()
         pluginContext?.logger?.info("Disposing plugin resources.")
+        projectReadService = null
         projectService = null
         editorService = null
         pluginContext = null
@@ -108,6 +119,16 @@ class BridgePlugin : IPlugin {
             context.logger.error("Project metadata access denied.", error)
         } catch (error: Exception) {
             context.logger.warn("Could not read active project metadata.", error)
+        }
+    }
+
+    private fun logOpenFileCount() {
+        val context = pluginContext ?: return
+        try {
+            val files = projectReadService?.listOpenFiles().orEmpty()
+            context.logger.info("Read-only file index ready; eligible open files=${files.size}.")
+        } catch (error: Exception) {
+            context.logger.warn("Could not enumerate eligible open editor files.", error)
         }
     }
 
