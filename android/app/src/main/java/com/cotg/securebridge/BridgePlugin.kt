@@ -1,6 +1,7 @@
 package com.cotg.securebridge
 
-import com.itsaky.androidide.plugins.IPlugin
+import com.itsaky.androidide.plugins.extensions.UIExtension
+import com.itsaky.androidide.plugins.extensions.MenuItem
 import com.itsaky.androidide.plugins.PluginContext
 import com.itsaky.androidide.plugins.extensions.IProject
 import com.itsaky.androidide.plugins.services.IdeEditorService
@@ -15,7 +16,7 @@ import java.io.File
  * already open in the editor. It does not scan arbitrary directories, modify
  * project content, run commands, or start network polling.
  */
-class BridgePlugin : IPlugin {
+class BridgePlugin : UIExtension {
     @Volatile
     private var pluginContext: PluginContext? = null
 
@@ -23,6 +24,7 @@ class BridgePlugin : IPlugin {
     private var editorService: IdeEditorService? = null
     private var lifecycleListener: ProjectLifecycleListener? = null
     private var projectReadService: ProjectReadService? = null
+    private var workerBridge: PluginWorkerBridge? = null
 
     override fun initialize(context: PluginContext): Boolean {
         pluginContext = context
@@ -36,10 +38,18 @@ class BridgePlugin : IPlugin {
             )
         }
 
+        workerBridge = PluginWorkerBridge(
+            context = context.androidContext.applicationContext,
+            pluginId = context.pluginId,
+            logger = context.logger,
+            readService = { projectReadService }
+        )
+
         context.logger.info(
             "Initialized; projectService=${projectService != null}, " +
                 "editorService=${editorService != null}, " +
-                "readService=${projectReadService != null}"
+                "readService=${projectReadService != null}, " +
+                "workerBridge=${workerBridge != null}"
         )
         return true
     }
@@ -68,6 +78,7 @@ class BridgePlugin : IPlugin {
             context.logger.info("Activated. Read-only project lifecycle monitoring is ready.")
             logCurrentProject()
             logOpenFileCount()
+            workerBridge?.start()
             true
         } catch (error: SecurityException) {
             context.logger.error("Activation denied by IDE permission checks.", error)
@@ -79,6 +90,7 @@ class BridgePlugin : IPlugin {
     }
 
     override fun deactivate(): Boolean {
+        workerBridge?.stop()
         val context = pluginContext
         val listener = lifecycleListener
         if (listener != null) {
@@ -96,11 +108,20 @@ class BridgePlugin : IPlugin {
     override fun dispose() {
         deactivate()
         pluginContext?.logger?.info("Disposing plugin resources.")
+        workerBridge = null
         projectReadService = null
         projectService = null
         editorService = null
         pluginContext = null
     }
+
+    override fun getMainMenuItems(): List<MenuItem> = listOf(
+        MenuItem(
+            id = "cotg_secure_bridge_pair",
+            title = "ربط جسر القراءة",
+            action = { workerBridge?.showPairingDialog() }
+        )
+    )
 
     private fun logCurrentProject() {
         val context = pluginContext ?: return
