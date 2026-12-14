@@ -74,8 +74,11 @@ const mcpTools = [
     securitySchemes: [{ type: "oauth2", scopes: ["bridge:read"] }],
     inputSchema: {
       type: "object",
-      properties: { path: { type: "string", description: "Relative path under the selected project root. Empty string means the selected root." } },
-      required: ["path"],
+      properties: {
+        device_id: { type: "string", pattern: "^cotg_[a-f0-9]{16}$" },
+        path: { type: "string", description: "Relative path under the selected project root. Empty string means the selected root." }
+      },
+      required: ["device_id", "path"],
       additionalProperties: false,
     },
   },
@@ -87,10 +90,11 @@ const mcpTools = [
     inputSchema: {
       type: "object",
       properties: {
+        device_id: { type: "string", pattern: "^cotg_[a-f0-9]{16}$" },
         path: { type: "string", description: "Relative file path under the selected project root." },
         max_bytes: { type: "integer", minimum: 1, maximum: 16384, default: 16384 },
       },
-      required: ["path"],
+      required: ["device_id", "path"],
       additionalProperties: false,
     },
   },
@@ -101,8 +105,11 @@ const mcpTools = [
     securitySchemes: [{ type: "oauth2", scopes: ["bridge:read"] }],
     inputSchema: {
       type: "object",
-      properties: { command_id: { type: "integer", minimum: 1 } },
-      required: ["command_id"],
+      properties: {
+        device_id: { type: "string", pattern: "^cotg_[a-f0-9]{16}$" },
+        command_id: { type: "integer", minimum: 1 }
+      },
+      required: ["device_id", "command_id"],
       additionalProperties: false,
     },
   },
@@ -151,10 +158,13 @@ async function handleMcp(request, env, authProps) {
         }
         maxBytes = args.max_bytes ?? 16384;
       }
+      if (typeof args.device_id !== "string" || !/^cotg_[a-f0-9]{16}$/.test(args.device_id)) {
+        return mcpError(id, -32602, "Invalid device_id");
+      }
       const device = await env.DB.prepare(
-        "SELECT id FROM devices WHERE active=1 ORDER BY last_seen DESC LIMIT 1"
-      ).first();
-      if (!device) return mcpError(id, -32001, "No paired active device");
+        "SELECT id FROM devices WHERE id=? AND active=1"
+      ).bind(args.device_id).first();
+      if (!device) return mcpError(id, -32001, "Paired active device not found");
 
       const payload = kind === "list_dir" ? { path } : { path, max_bytes: maxBytes };
       const now = new Date();
@@ -170,12 +180,19 @@ async function handleMcp(request, env, authProps) {
     if (name === "bridge_get_command_result") {
       if (!Number.isSafeInteger(args.command_id) || args.command_id < 1) return mcpError(id, -32602, "Invalid command_id");
       const now = new Date().toISOString();
+      if (typeof args.device_id !== "string" || !/^cotg_[a-f0-9]{16}$/.test(args.device_id)) {
+        return mcpError(id, -32602, "Invalid device_id");
+      }
+      const device = await env.DB.prepare(
+        "SELECT id FROM devices WHERE id=? AND active=1"
+      ).bind(args.device_id).first();
+      if (!device) return mcpError(id, -32001, "Paired active device not found");
       await env.DB.prepare(
-        "UPDATE commands SET status='expired' WHERE id=? AND expires_at<=? AND status IN ('queued','leased')"
-      ).bind(args.command_id, now).run();
+        "UPDATE commands SET status='expired' WHERE id=? AND device_id=? AND expires_at<=? AND status IN ('queued','leased')"
+      ).bind(args.command_id, args.device_id, now).run();
       const row = await env.DB.prepare(
-        "SELECT c.id,c.status,c.result_json,c.error_text,c.created_at,c.completed_at FROM commands c WHERE c.id=?"
-      ).bind(args.command_id).first();
+        "SELECT c.id,c.status,c.result_json,c.error_text,c.created_at,c.completed_at FROM commands c WHERE c.id=? AND c.device_id=?"
+      ).bind(args.command_id, args.device_id).first();
       if (!row) return mcpError(id, -32004, "Command not found");
       const result = {
         id: row.id,
