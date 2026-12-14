@@ -34,12 +34,12 @@ internal class PluginWorkerBridge(
     private val busy = AtomicBoolean(false)
     @Volatile private var executor: ScheduledExecutorService? = null
 
-    fun showPairingDialog() {
+    fun showPairingDialog(dialogContext: Context) {
         val input = EditText(context).apply {
             hint = "رمز اقتران الجهاز"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
-        AlertDialog.Builder(context)
+        AlertDialog.Builder(dialogContext)
             .setTitle("ربط إضافة CodeOnTheGo")
             .setMessage("أدخل رمز الاقتران المخصص للجهاز. لن يُحفظ الرمز؛ سيُحفظ رمز الجهاز الناتج مشفراً.")
             .setView(input)
