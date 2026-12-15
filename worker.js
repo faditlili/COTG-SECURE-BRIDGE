@@ -516,6 +516,10 @@ async function handleDeviceApi(request, env) {
       return json({ error: parsedBody.tooLarge ? "request_too_large" : "invalid_poll_request" }, parsedBody.tooLarge ? 413 : 400);
     }
     const now = new Date().toISOString();
+    // Retire expired queue entries without deleting their audit history.
+    await env.DB.prepare(
+      "UPDATE commands SET status='expired',lease_token_hash=NULL,lease_expires_at=NULL WHERE device_id=? AND expires_at<=? AND status IN ('queued','leased')"
+    ).bind(deviceId, now).run();
     const leaseToken = randomHex(32);
     const leaseTokenHash = await digest(leaseToken);
     const leaseExpiresAt = new Date(Date.now() + 90 * 1000).toISOString();
