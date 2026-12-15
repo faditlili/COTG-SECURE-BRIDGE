@@ -117,3 +117,9 @@ test("standalone app renders the RTL dark dashboard and keeps all four actions w
   assert.ok(app.includes("setOnClickListener { onClick() }"));
   assert.ok(app.includes("حدود الأمان مفعّلة"));
 });
+
+test("standalone app uses a dark native theme to match its dashboard and dialogs", async () => {
+  const manifest = await readAndroid("app/src/main/AndroidManifest.xml");
+  assert.ok(manifest.includes("@android:style/Theme.Material.NoActionBar"));
+  assert.ok(!manifest.includes("Theme.Material.Light.NoActionBar"));
+});
