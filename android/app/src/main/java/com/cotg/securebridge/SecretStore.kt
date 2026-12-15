@@ -21,7 +21,7 @@ internal class SecretStore {
  fun save(context: android.content.Context, value: String) {
   val cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, key())
   val packed = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-  context.getSharedPreferences("bridge_secure", 0).edit().putString("device_blob", Base64.encodeToString(packed, Base64.NO_WRAP)).apply()
+  check(context.getSharedPreferences("bridge_secure", 0).edit().putString("device_blob", Base64.encodeToString(packed, Base64.NO_WRAP)).commit()) { "credential_storage_failed" }
  }
  fun load(context: android.content.Context): String? {
   val enc = context.getSharedPreferences("bridge_secure", 0).getString("device_blob", null) ?: return null
