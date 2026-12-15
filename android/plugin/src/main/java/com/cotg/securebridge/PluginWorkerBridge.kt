@@ -38,7 +38,7 @@ internal class PluginWorkerBridge(
     @Volatile private var executor: ScheduledExecutorService? = null
 
     fun showPairingDialog(dialogContext: Context) {
-        val input = EditText(context).apply {
+        val input = EditText(dialogContext).apply {
             hint = "رمز اقتران الجهاز"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
