@@ -44,7 +44,7 @@ class MainActivity : Activity() {
   super.onCreate(savedInstanceState)
   window.statusBarColor = Color.rgb(10, 17, 31)
   window.navigationBarColor = Color.rgb(10, 17, 31)
-  window.decorView.systemUiVisibility = 0
+  window.decorView.setBackgroundColor(Color.rgb(10, 17, 31))
 
   val page = LinearLayout(this).apply {
    orientation = LinearLayout.VERTICAL
@@ -55,7 +55,17 @@ class MainActivity : Activity() {
   val scroll = ScrollView(this).apply {
    isFillViewport = true
    clipToPadding = false
+   setBackgroundColor(Color.rgb(10, 17, 31))
    setPadding(0, 0, 0, dp(8))
+   setOnApplyWindowInsetsListener { view, insets ->
+    view.setPadding(
+     insets.systemWindowInsetLeft,
+     insets.systemWindowInsetTop,
+     insets.systemWindowInsetRight,
+     dp(8) + insets.systemWindowInsetBottom
+    )
+    insets
+   }
    addView(page)
   }
 
@@ -183,6 +193,7 @@ class MainActivity : Activity() {
   }, fullWidth())
 
   setContentView(scroll)
+  scroll.requestApplyInsets()
  }
 
  private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
