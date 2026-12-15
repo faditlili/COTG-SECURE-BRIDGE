@@ -96,3 +96,11 @@ test("IDE reader filters common token formats and encrypted private-key headers"
   assert.ok(source.includes("AIza[0-9A-Za-z_-]{35}"));
   assert.ok(source.includes("xox[baprs]-[A-Za-z0-9-]{10,}"));
 });
+
+test("clients cap command result payloads and stop plugin heartbeats on deactivation", async () => {
+  const app = await readAndroid("app/src/main/java/com/cotg/securebridge/MainActivity.kt");
+  const plugin = await readAndroid("plugin/src/main/java/com/cotg/securebridge/PluginWorkerBridge.kt");
+  assert.ok(app.includes("size<=80*1024"));
+  assert.ok(plugin.includes("size <= 80 * 1024"));
+  assert.ok(plugin.includes("activeHeartbeat?.shutdownNow()"));
+});
