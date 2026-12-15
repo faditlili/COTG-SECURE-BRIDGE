@@ -93,12 +93,29 @@ internal class PluginWorkerBridge(
         try {
             worker.execute {
                 try {
+                    val deviceName = "CodeOnTheGo IDE Plugin"
+                    val ticketResponse = request(
+                        "POST",
+                        "/pairing-ticket",
+                        JSONObject()
+                            .put("pairing_code", pairingCode)
+                            .put("device_name", deviceName),
+                        null
+                    )
+                    if (!ticketResponse.optBoolean("ok")) {
+                        val error = ticketResponse.optString("error", "ticket_issue_failed")
+                        showMessage("تعذر إصدار تذكرة الاقتران: $error")
+                        return@execute
+                    }
+                    val ticket = ticketResponse.optString("pairing_ticket")
+                    if (!Regex("^[a-f0-9]{64}$").matches(ticket)) {
+                        showMessage("استجابة تذكرة الاقتران غير صالحة.")
+                        return@execute
+                    }
                     val response = request(
                         "POST",
                         "/pair",
-                        JSONObject()
-                            .put("pairing_code", pairingCode)
-                            .put("device_name", "CodeOnTheGo IDE Plugin"),
+                        JSONObject().put("pairing_ticket", ticket),
                         null
                     )
                     if (!response.optBoolean("ok")) {

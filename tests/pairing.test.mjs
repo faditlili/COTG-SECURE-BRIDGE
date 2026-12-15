@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
+
+test("Worker issues hashed, expiring pairing tickets and atomically consumes each once", async () => {
+  const worker = await read("worker.js");
+  assert.match(worker, /url\.pathname === "\/pairing-ticket"/);
+  assert.match(worker, /INSERT INTO pairing_tickets \(token_hash,device_name,created_at,expires_at\)/);
+  assert.match(worker, /digest\(ticket\)/);
+  assert.match(worker, /10 \* 60 \* 1000/);
+  assert.match(worker, /UPDATE pairing_tickets SET used_at=\?,device_id=\? WHERE token_hash=\? AND used_at IS NULL AND expires_at>\?/);
+  assert.match(worker, /pairing_ticket_invalid_expired_or_used/);
+  assert.doesNotMatch(worker, /UPDATE pairing_state SET used=1/);
+});
+
+test("both Android clients mint a ticket before consuming it", async () => {
+  const app = await read("android/app/src/main/java/com/cotg/securebridge/MainActivity.kt");
+  const plugin = await read("android/plugin/src/main/java/com/cotg/securebridge/PluginWorkerBridge.kt");
+  for (const source of [app, plugin]) {
+    assert.match(source, /"\/pairing-ticket"/);
+    assert.match(source, /"\/pair"/);
+    assert.match(source, /"pairing_ticket"/);
+    assert.match(source, /\^\[a-f0-9\]\{64\}\$/);
+  }
+});
+
+test("D1 migration adds a per-ticket table without modifying existing device or command rows", async () => {
+  const migration = await read("migrations/0002_pairing_tickets.sql");
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS pairing_tickets/);
+  assert.match(migration, /token_hash TEXT PRIMARY KEY/);
+  assert.match(migration, /expires_at TEXT NOT NULL/);
+  assert.match(migration, /used_at TEXT/);
+  assert.match(migration, /CREATE INDEX IF NOT EXISTS idx_pairing_tickets_expiry/);
+  assert.doesNotMatch(migration, /DROP TABLE|DELETE FROM|ALTER TABLE devices|ALTER TABLE commands/i);
+});

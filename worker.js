@@ -322,22 +322,55 @@ async function handleDeviceApi(request, env) {
     return json({ ok: true, service: "cotg-secure-bridge", protocol: 1, mcp: true });
   }
 
-  if (url.pathname === "/pair" && request.method === "POST") {
-    if (!env.PAIRING_CODE) return json({ error: "pairing_not_configured" }, 503);
+  if (url.pathname === "/pairing-ticket" && request.method === "POST") {
+    if (typeof env.PAIRING_CODE !== "string" || !env.PAIRING_CODE) {
+      return json({ error: "pairing_not_configured" }, 503);
+    }
     const body = await request.json().catch(() => null);
-    if (!body || typeof body.pairing_code !== "string" || typeof body.device_name !== "string" ||
-      body.device_name.length < 1 || body.device_name.length > 60) {
+    const deviceName = typeof body?.device_name === "string" ? body.device_name.trim() : "";
+    if (
+      typeof body?.pairing_code !== "string" ||
+      deviceName.length < 1 ||
+      deviceName.length > 60 ||
+      /[\\u0000-\\u001f\\u007f]/.test(deviceName)
+    ) {
       return json({ error: "invalid_pairing_request" }, 400);
     }
-    if (!await constantTimeEqual(body.pairing_code, env.PAIRING_CODE)) return json({ error: "invalid_pairing_code" }, 401);
-    const claim = await env.DB.prepare("UPDATE pairing_state SET used=1 WHERE id=1 AND used=0 RETURNING id").first();
-    if (!claim) return json({ error: "pairing_code_already_used" }, 409);
+    if (!await constantTimeEqual(body.pairing_code, env.PAIRING_CODE)) {
+      return json({ error: "invalid_pairing_code" }, 401);
+    }
+
+    // The owner secret only mints a short-lived, single-use ticket. It is never
+    // stored in D1 and is not needed for subsequent device authentication.
+    const ticket = randomHex(32);
+    const now = new Date();
+    const createdAt = now.toISOString();
+    const expiresAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
+    await env.DB.prepare(
+      "INSERT INTO pairing_tickets (token_hash,device_name,created_at,expires_at) VALUES (?,?,?,?)"
+    ).bind(await digest(ticket), deviceName, createdAt, expiresAt).run();
+    return json({ ok: true, pairing_ticket: ticket, expires_at: expiresAt });
+  }
+
+  if (url.pathname === "/pair" && request.method === "POST") {
+    const body = await request.json().catch(() => null);
+    if (typeof body?.pairing_ticket !== "string" || !/^[a-f0-9]{64}$/.test(body.pairing_ticket)) {
+      return json({ error: "invalid_pairing_ticket" }, 400);
+    }
+
     const deviceId = "cotg_" + randomHex(8);
     const token = randomHex(32);
     const now = new Date().toISOString();
+    // UPDATE ... RETURNING is an atomic compare-and-consume: concurrent attempts
+    // with the same ticket cannot both create a device.
+    const claim = await env.DB.prepare(
+      "UPDATE pairing_tickets SET used_at=?,device_id=? WHERE token_hash=? AND used_at IS NULL AND expires_at>? RETURNING device_name"
+    ).bind(now, deviceId, await digest(body.pairing_ticket), now).first();
+    if (!claim) return json({ error: "pairing_ticket_invalid_expired_or_used" }, 409);
+
     await env.DB.prepare(
       "INSERT INTO devices (id,token_hash,name,active,created_at) VALUES (?,?,?,1,?)"
-    ).bind(deviceId, await digest(token), body.device_name, now).run();
+    ).bind(deviceId, await digest(token), claim.device_name, now).run();
     return json({ ok: true, device_id: deviceId, device_token: token });
   }
 

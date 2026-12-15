@@ -73,7 +73,17 @@ class MainActivity : Activity() {
  }
 
  private fun pair(code:String) {
-  val response=request("POST","/pair",JSONObject().put("pairing_code",code).put("device_name","CodeOnTheGo Android"),null)
+  val deviceName="CodeOnTheGo Android"
+  val ticketResponse=request("POST","/pairing-ticket",JSONObject()
+   .put("pairing_code",code).put("device_name",deviceName),null)
+  if(!ticketResponse.optBoolean("ok")) {
+   return showMessage("تعذر إصدار تذكرة الاقتران: "+ticketResponse.optString("error","network_error"))
+  }
+  val ticket=ticketResponse.optString("pairing_ticket")
+  if(!Regex("^[a-f0-9]{64}$").matches(ticket)) {
+   return showMessage("استجابة تذكرة الاقتران غير صالحة.")
+  }
+  val response=request("POST","/pair",JSONObject().put("pairing_ticket",ticket),null)
   if(response.optBoolean("ok")) {
    secrets.save(this,JSONObject().put("device_id",response.getString("device_id")).put("device_token",response.getString("device_token")).toString())
    showMessage("تم ربط الجهاز.")

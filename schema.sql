@@ -14,6 +14,18 @@ CREATE TABLE pairing_state (
   used INTEGER NOT NULL DEFAULT 0
 );
 
+-- Short-lived, single-use pairing tickets. Only the SHA-256 hash is stored.
+CREATE TABLE pairing_tickets (
+  token_hash TEXT PRIMARY KEY,
+  device_name TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  device_id TEXT
+);
+
+CREATE INDEX idx_pairing_tickets_expiry ON pairing_tickets(expires_at, used_at);
+
 CREATE TABLE commands (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   device_id TEXT NOT NULL,
