@@ -180,11 +180,12 @@ test("OAuth consent nonces are stored hashed and consumed atomically exactly onc
 });
 
 
-test("OAuth readiness no longer requires the obsolete OAUTH_KV binding", async () => {
+test("OAuth readiness requires the provider OAUTH_KV binding and independent owner secret", async () => {
   const worker = await read("worker.js");
   const config = await read("wrangler.toml");
   assert.ok(worker.includes("MCP_OWNER_CODE"));
-  assert.ok(!worker.includes("env.OAUTH_KV"));
-  assert.ok(!config.includes('binding = "OAUTH_KV"'));
+  assert.ok(worker.includes("!env.OAUTH_KV"));
+  assert.ok(config.includes('binding = "OAUTH_KV"'));
   assert.ok(config.includes('binding = "DB"'));
+  assert.ok(config.includes("REPLACE_WITH_REAL_OAUTH_KV_NAMESPACE_ID"));
 });
