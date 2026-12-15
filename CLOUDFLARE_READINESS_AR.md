@@ -9,6 +9,7 @@
 - KV binding: `OAUTH_KV` إلزامي لمكتبة `@cloudflare/workers-oauth-provider@1.4.2`
 - Worker secrets: `PAIRING_CODE` و`MCP_OWNER_CODE`، منفصلان، وكل منهما 32 محرفاً على الأقل.
 - Compatibility flag: `global_fetch_strictly_public` مطلوب عند تفعيل CIMD.
+- OAuth scope: `requiredScopes: ["bridge:read"]` للإعلان عن الحد الأدنى، مع تحقق تطبيقي مستقل من `ctx.auth.scope` في كل طلب MCP؛ لا تعتبر metadata وحدها حاجز صلاحيات.
 
 ## الحالة الحية التي تم رصدها
 
