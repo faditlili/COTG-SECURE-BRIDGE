@@ -164,7 +164,7 @@ test("Android debug builds fail closed and both clients use the build-configured
     assert.match(build, /buildConfig = true/);
     assert.match(build, /COTG_DEBUG_WORKER_ORIGIN/);
     assert.match(build, /COTG_RELEASE_WORKER_ORIGIN/);
-    assert.match(build, /https:\/\/cotg-secure-bridge-test\.invalid/);
+    assert.match(build, /https:\/\/cotg-secure-bridge-staging\.cotg-secure-bridge\.workers\.dev/);
     assert.match(build, /require\(debugWorkerOrigin != productionWorkerOrigin\)/);
   }
   assert.match(app, /BuildConfig\.WORKER_ORIGIN/);
@@ -178,4 +178,18 @@ test("both Android clients enforce the documented minimum pairing-code length", 
   const plugin = await readAndroid("plugin/src/main/java/com/cotg/securebridge/PluginWorkerBridge.kt");
   assert.match(app, /code\.length < 32/);
   assert.match(plugin, /pairingCode\.length < 32/);
+});
+
+
+test("staging Worker is device-only and uses isolated resources", async () => {
+  const worker = await readFile(new URL("../worker.staging.js", import.meta.url), "utf8");
+  const config = await readFile(new URL("../wrangler.staging.toml", import.meta.url), "utf8");
+  assert.match(worker, /environment: "staging-device-api"/);
+  assert.match(worker, /mcp: false/);
+  assert.doesNotMatch(worker, /OAuthProvider|WorkerEntrypoint|cotg-secure-bridge\.cotg-secure-bridge\.workers\.dev/);
+  assert.match(worker, /\["list_dir", "read_file"\]\.includes\(row\.kind\)/);
+  assert.match(config, /name = "cotg-secure-bridge-staging"/);
+  assert.match(config, /database_id = "4bf229ab-e868-4bce-8475-792ba394a8c3"/);
+  assert.match(config, /id = "72fb14c2b14d4ea2a6fa4d1f433e9bd9"/);
+  assert.doesNotMatch(config, /652ba5e7-1617-4292-ac9c-847ed7f549de|23c57b7dddd3458c9c05870cd935462a/);
 });
