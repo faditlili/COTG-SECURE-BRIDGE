@@ -15,11 +15,9 @@
 - حد قراءة الملف **16 KiB**، وحد نتيجة المهمة **80 KiB**، وحد استجابة Worker **128 KiB**.
 - لا توجد كتابة أو حذف أو Shell أو Git أو Gradle أو تشغيل اختبارات عن بعد.
 
-البناء من مجلد `android`:
+البناء من CodeOnTheGo: افتح لوحة Gradle Tasks وشغّل `:app:assembleDebug`.
 
-```sh
-bash ./gradlew :app:assembleDebug
-```
+ملاحظة: المستودع لا يحتوي حالياً على Gradle Wrapper (`gradlew` وملفات `gradle/wrapper`). لذلك لا تستخدم `bash ./gradlew` من نسخة نظيفة قبل إضافة Wrapper معتمد أو استخدام مشغل Gradle المدمج في IDE.
 
 ## إضافة CodeOnTheGo — `:plugin`
 
@@ -31,11 +29,7 @@ bash ./gradlew :app:assembleDebug
 - حد قراءة الملف **16 KiB** وحد نتيجة المهمة **80 KiB** وحد استجابة Worker **128 KiB**.
 - لا توجد كتابة أو حذف أو Shell أو Git أو Gradle.
 
-البناء:
-
-```sh
-bash ./gradlew :plugin:assemblePluginDebug
-```
+من لوحة Gradle Tasks في CodeOnTheGo شغّل `:plugin:assemblePluginDebug`. ينطبق غياب Gradle Wrapper المذكور أعلاه على هذه الوحدة أيضاً.
 
 اسم ومسار ملف CGP النهائي يعتمدان على إضافة البناء المثبتة؛ افحص مخرجات Gradle بدلاً من افتراض اسم ثابت.
 
@@ -60,10 +54,6 @@ bash ./gradlew :plugin:assemblePluginDebug
 
 المصدر والاختبارات الثابتة لا يثبتان نجاح Gradle أو التثبيت. يجب تشغيل الاختبارات والبناء فعلياً من طرفية CodeOnTheGo:
 
-```sh
-cd /storage/emulated/0/CodeOnTheGoProjects/COTG-SECURE-BRIDGE/android
-bash ./gradlew :app:assembleDebug
-bash ./gradlew :plugin:assemblePluginDebug
-```
+من مشروع CodeOnTheGo شغّل المهمتين `:app:assembleDebug` و`:plugin:assemblePluginDebug` عبر Gradle Tasks. إذا أردت التشغيل من الطرفية، يجب أولاً التأكد من توفر Gradle أو إضافة Wrapper متوافق.
 
 يجب اختبار التطبيق والإضافة كل على حدة باستخدام Worker وD1 اختباريين. لا تطبق ترحيلات D1 ولا تنشر Worker الإنتاج خلال هذا التحقق.
