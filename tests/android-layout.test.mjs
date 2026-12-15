@@ -88,3 +88,11 @@ test("pairing dialogs use an Activity context and standalone credentials are val
   assert.ok(app.includes('Regex("^[a-f0-9]{64}$")'));
   assert.ok(secretStore.includes(".commit()"));
 });
+
+test("IDE reader filters common token formats and encrypted private-key headers", async () => {
+  const source = await readAndroid("plugin/src/main/java/com/cotg/securebridge/ProjectReadService.kt");
+  assert.ok(source.includes("[A-Z0-9 ]+ )?PRIVATE KEY"));
+  assert.ok(source.includes("gh[pousr]_[A-Za-z0-9_]{20,}"));
+  assert.ok(source.includes("AIza[0-9A-Za-z_-]{35}"));
+  assert.ok(source.includes("xox[baprs]-[A-Za-z0-9-]{10,}"));
+});
