@@ -152,6 +152,7 @@ const mcpTools = [
 ];
 
 async function handleMcp(request, env, authProps) {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (authProps?.ownerId !== "cotg-owner") return json({ error: "unauthorized" }, 401);
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const contentType = request.headers.get("Content-Type") || "";
@@ -358,6 +359,7 @@ async function authorize(request, env) {
 }
 
 async function handleDeviceApi(request, env) {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   const url = new URL(request.url);
   if (url.pathname === "/health" && request.method === "GET") {
     return json({ ok: true, service: "cotg-secure-bridge", protocol: 1, mcp: true });
