@@ -31,9 +31,11 @@ Do not use production endpoints for Debug builds.
 
 ## Cloudflare safety
 
-The checked-in `wrangler.toml` currently binds the production D1 and KV resources. Do not deploy from this configuration, run D1 migrations against it, or use it as a test environment. A separate test Worker, D1 database, KV namespace, and Worker-origin configuration must be prepared before integration testing.
+The checked-in `wrangler.toml` binds the production D1 and KV resources. Do not deploy from this configuration, run D1 migrations against it, or use it as a test environment.
 
-The Worker source currently has a production OAuth issuer/resource origin. OAuth/MCP testing on a separate Worker is blocked until that origin is made environment-specific. Android device-route testing and OAuth/MCP testing must be treated as separate readiness checks.
+An isolated device-API staging Worker, D1 database, and KV namespace now exist. They are described by `worker.staging.js` and `wrangler.staging.toml`. The staging Worker intentionally has no OAuth/MCP implementation. Its pairing endpoint remains disabled until a new staging-only `PAIRING_CODE` secret is configured in Cloudflare.
+
+The main `worker.js` still has a production OAuth issuer/resource origin. OAuth/MCP staging is therefore not ready. Android device-route testing and OAuth/MCP testing are separate readiness checks.
 
 ## Tests
 
