@@ -23,7 +23,7 @@ const text = (value, status = 200) =>
 
 async function readJsonBody(request, maxBytes) {
   const declaredLength = request.headers.get("Content-Length");
-  if (/^\\d+$/.test(declaredLength || "") && Number(declaredLength) > maxBytes) {
+  if (/^\d+$/.test(declaredLength || "") && Number(declaredLength) > maxBytes) {
     return { ok: false, tooLarge: true };
   }
   const reader = request.body?.getReader();
