@@ -110,6 +110,7 @@ test("standalone app renders the RTL dark dashboard and keeps all four actions w
   assert.ok(app.includes('text = "مساحة الربط الآمن"'));
   assert.ok(app.includes("View.LAYOUT_DIRECTION_RTL"));
   assert.ok(app.includes("ScrollView(this)"));
+  assert.ok(app.includes("LinearLayout.LayoutParams.MATCH_PARENT, dp(height)"));
   assert.ok(app.includes('actionCard(\n   "01", "اختيار مجلد المشروع"'));
   assert.ok(app.includes('actionCard(\n   "02", "ربط هذا الجهاز"'));
   assert.ok(app.includes('actionCard(\n   "03", "فحص اتصال الخدمة"'));
