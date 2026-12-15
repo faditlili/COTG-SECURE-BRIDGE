@@ -421,7 +421,7 @@ async function handleDeviceApi(request, env) {
     return json({ ok: true, device_id: deviceId, device_token: token });
   }
 
-  if (url.pathname !== "/poll" && url.pathname !== "/result") return json({ error: "not_found" }, 404);
+  if (url.pathname !== "/poll" && url.pathname !== "/result" && url.pathname !== "/heartbeat") return json({ error: "not_found" }, 404);
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const deviceId = request.headers.get("X-Device-Id") || "";
   const bearer = request.headers.get("Authorization") || "";
@@ -440,36 +440,66 @@ async function handleDeviceApi(request, env) {
       return json({ error: parsedBody.tooLarge ? "request_too_large" : "invalid_poll_request" }, parsedBody.tooLarge ? 413 : 400);
     }
     const now = new Date().toISOString();
-    const stale = new Date(Date.now() - 90000).toISOString();
+    const leaseToken = randomHex(32);
+    const leaseTokenHash = await digest(leaseToken);
+    const leaseExpiresAt = new Date(Date.now() + 90 * 1000).toISOString();
     const row = await env.DB.prepare(
-      "UPDATE commands SET status='leased',claimed_at=? WHERE id=(SELECT id FROM commands WHERE device_id=? AND expires_at>? AND (status='queued' OR (status='leased' AND claimed_at<?)) ORDER BY id LIMIT 1) AND (status='queued' OR (status='leased' AND claimed_at<?)) RETURNING id,kind,payload_json,expires_at"
-    ).bind(now, deviceId, now, stale, stale).first();
+      "UPDATE commands SET status='leased',claimed_at=?,lease_token_hash=?,lease_expires_at=? WHERE id=(SELECT id FROM commands WHERE device_id=? AND expires_at>? AND (status='queued' OR (status='leased' AND lease_expires_at<=?)) ORDER BY id LIMIT 1) AND (status='queued' OR (status='leased' AND lease_expires_at<=?)) RETURNING id,kind,payload_json,expires_at,lease_expires_at"
+    ).bind(now, leaseTokenHash, leaseExpiresAt, deviceId, now, now, now).first();
     await env.DB.prepare("UPDATE devices SET last_seen=? WHERE id=?").bind(now, deviceId).run();
     if (!row) return json({ command: null });
     let payload;
     try {
       payload = JSON.parse(row.payload_json);
     } catch {
+      await env.DB.prepare("UPDATE commands SET status='failed',error_text=?,lease_token_hash=NULL,lease_expires_at=NULL WHERE id=? AND status='leased' AND lease_token_hash=?")
+        .bind("invalid command payload", row.id, leaseTokenHash).run();
       return json({ error: "invalid_command_payload" }, 500);
     }
     if (!["list_dir", "read_file"].includes(row.kind)) {
-      await env.DB.prepare("UPDATE commands SET status='failed',error_text=? WHERE id=?")
-        .bind("unsupported command kind", row.id).run();
+      await env.DB.prepare("UPDATE commands SET status='failed',error_text=?,lease_token_hash=NULL,lease_expires_at=NULL WHERE id=? AND status='leased' AND lease_token_hash=?")
+        .bind("unsupported command kind", row.id, leaseTokenHash).run();
       return json({ error: "unsupported_command" }, 400);
     }
-    if (!safeRelativePath(payload.path, row.kind === "list_dir")) return json({ error: "unsafe_path" }, 400);
+    if (!safeRelativePath(payload.path, row.kind === "list_dir")) {
+      await env.DB.prepare("UPDATE commands SET status='failed',error_text=?,lease_token_hash=NULL,lease_expires_at=NULL WHERE id=? AND status='leased' AND lease_token_hash=?")
+        .bind("unsafe path", row.id, leaseTokenHash).run();
+      return json({ error: "unsafe_path" }, 400);
+    }
     if (row.kind === "read_file" &&
       (!Number.isInteger(payload.max_bytes) || payload.max_bytes < 1 || payload.max_bytes > 16384)) {
+      await env.DB.prepare("UPDATE commands SET status='failed',error_text=?,lease_token_hash=NULL,lease_expires_at=NULL WHERE id=? AND status='leased' AND lease_token_hash=?")
+        .bind("invalid read limit", row.id, leaseTokenHash).run();
       return json({ error: "invalid_read_limit" }, 400);
     }
-    return json({ command: { id: row.id, kind: row.kind, payload, expires_at: row.expires_at } });
+    return json({ command: { id: row.id, kind: row.kind, payload, expires_at: row.expires_at, lease_token: leaseToken, lease_expires_at: row.lease_expires_at } });
+  }
+
+  if (url.pathname === "/heartbeat") {
+    const parsedBody = await readJsonBody(request, 1024);
+    if (!parsedBody.ok) return json({ error: parsedBody.tooLarge ? "request_too_large" : "invalid_json" }, parsedBody.tooLarge ? 413 : 400);
+    const body = parsedBody.value;
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+      !Number.isSafeInteger(body.command_id) || typeof body.lease_token !== "string" ||
+      !/^[a-f0-9]{64}$/.test(body.lease_token)) {
+      return json({ error: "invalid_heartbeat" }, 400);
+    }
+    const now = new Date().toISOString();
+    const requestedExpiry = new Date(Date.now() + 90 * 1000).toISOString();
+    const update = await env.DB.prepare(
+      "UPDATE commands SET lease_expires_at=MIN(expires_at,?) WHERE id=? AND device_id=? AND status='leased' AND lease_token_hash=? AND lease_expires_at>? AND expires_at>? RETURNING lease_expires_at"
+    ).bind(requestedExpiry, body.command_id, deviceId, await digest(body.lease_token), now, now).first();
+    if (!update) return json({ error: "lease_not_active" }, 409);
+    await env.DB.prepare("UPDATE devices SET last_seen=? WHERE id=?").bind(now, deviceId).run();
+    return json({ ok: true, lease_expires_at: update.lease_expires_at });
   }
 
   const parsedBody = await readJsonBody(request, 128 * 1024);
   if (!parsedBody.ok) return json({ error: parsedBody.tooLarge ? "request_too_large" : "invalid_json" }, parsedBody.tooLarge ? 413 : 400);
   const body = parsedBody.value;
   if (!body || typeof body !== "object" || Array.isArray(body) ||
-    !Number.isSafeInteger(body.command_id) || !["done", "failed"].includes(body.status)) {
+    !Number.isSafeInteger(body.command_id) || !["done", "failed"].includes(body.status) ||
+    typeof body.lease_token !== "string" || !/^[a-f0-9]{64}$/.test(body.lease_token)) {
     return json({ error: "invalid_result" }, 400);
   }
   if (body.result !== undefined && body.result !== null &&
@@ -481,8 +511,8 @@ async function handleDeviceApi(request, env) {
   if (new TextEncoder().encode(resultText).byteLength > 100000) return json({ error: "result_too_large" }, 413);
   const now = new Date().toISOString();
   const update = await env.DB.prepare(
-    "UPDATE commands SET status=?,completed_at=?,result_json=?,error_text=? WHERE id=? AND device_id=? AND status='leased' AND expires_at>?"
-  ).bind(body.status, now, resultText, errorText, body.command_id, deviceId, now).run();
+    "UPDATE commands SET status=?,completed_at=?,result_json=?,error_text=?,lease_token_hash=NULL,lease_expires_at=NULL WHERE id=? AND device_id=? AND status='leased' AND lease_token_hash=? AND lease_expires_at>? AND expires_at>?"
+  ).bind(body.status, now, resultText, errorText, body.command_id, deviceId, await digest(body.lease_token), now, now).run();
   if (!update.meta || update.meta.changes !== 1) return json({ error: "command_not_leased_or_expired" }, 409);
   await env.DB.prepare("UPDATE devices SET last_seen=? WHERE id=?").bind(now, deviceId).run();
   return json({ ok: true });
