@@ -149,6 +149,23 @@ internal class PluginWorkerBridge(
             logger.warn("Worker returned an invalid command lease; command was not executed.")
             return
         }
+        val heartbeat = Executors.newSingleThreadScheduledExecutor { task ->
+            Thread(task, "cotg-bridge-heartbeat").apply { isDaemon = true }
+        }
+        heartbeat.scheduleAtFixedRate({
+            try {
+                request(
+                    "POST",
+                    "/heartbeat",
+                    JSONObject()
+                        .put("command_id", commandId)
+                        .put("lease_token", leaseToken),
+                    auth
+                )
+            } catch (_: Exception) {
+                logger.warn("Command lease heartbeat failed.")
+            }
+        }, 30, 30, TimeUnit.SECONDS)
         val result = try {
             executeReadCommand(command)
         } catch (error: Exception) {
@@ -163,6 +180,8 @@ internal class PluginWorkerBridge(
                 auth
             )
             return
+        } finally {
+            heartbeat.shutdownNow()
         }
         val ack = request(
             "POST",
