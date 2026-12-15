@@ -1,6 +1,6 @@
 import { AuthorizationError, OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { constantTimeEqual, escapeHtml, safeRelativePath } from "./src/security.js";
+import { constantTimeEqual, escapeHtml, hasRequiredScopes, safeRelativePath } from "./src/security.js";
 
 const ORIGIN = "https://cotg-secure-bridge.cotg-secure-bridge.workers.dev";
 const RESOURCE = ORIGIN + "/mcp";
@@ -191,9 +191,12 @@ const mcpTools = [
   },
 ];
 
-async function handleMcp(request, env, authProps) {
+async function handleMcp(request, env, authProps, auth) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (authProps?.ownerId !== "cotg-owner") return json({ error: "unauthorized" }, 401);
+  if (!hasRequiredScopes(auth, ["bridge:read"])) {
+    return json({ error: "insufficient_scope", required_scopes: ["bridge:read"] }, 403);
+  }
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const contentType = request.headers.get("Content-Type") || "";
   const mediaType = contentType.split(";", 1)[0].trim().toLowerCase();
@@ -606,7 +609,7 @@ async function handleDeviceApi(request, env) {
 
 class McpApiHandler extends WorkerEntrypoint {
   async fetch(request) {
-    return handleMcp(request, this.env, this.ctx.props);
+    return handleMcp(request, this.env, this.ctx.props, this.ctx.auth);
   }
 }
 
@@ -625,6 +628,7 @@ export default new OAuthProvider({
   authorizeEndpoint: "/authorize",
   tokenEndpoint: "/oauth/token",
   scopesSupported: ["bridge:read"],
+  requiredScopes: ["bridge:read"],
   clientIdMetadataDocumentEnabled: true,
   resourceMetadata: {
     resource: RESOURCE,
