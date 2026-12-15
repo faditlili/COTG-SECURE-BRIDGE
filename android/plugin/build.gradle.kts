@@ -13,7 +13,7 @@ fun requireHttpsOrigin(value: String): String {
             uri.fragment == null &&
             (uri.rawPath.isNullOrEmpty() || uri.rawPath == "/")
     ) { "Worker endpoint must be an HTTPS origin without path, query, or credentials." }
-    return "https://${uri.host.lowercase()}" + if (uri.port >= 0) ":${uri.port}" else ""
+    return "https://${uri.host.lowercase()}" + if (uri.port >= 0 && uri.port != 443) ":${uri.port}" else ""
 }
 
 val productionWorkerOrigin = "https://cotg-secure-bridge.cotg-secure-bridge.workers.dev"
