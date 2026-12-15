@@ -167,7 +167,9 @@ internal class PluginWorkerBridge(
             }
         }, 30, 30, TimeUnit.SECONDS)
         val result = try {
-            executeReadCommand(command)
+            executeReadCommand(command).also { value ->
+                require(value.toString().toByteArray(Charsets.UTF_8).size <= 80 * 1024) { "result_too_large" }
+            }
         } catch (error: Exception) {
             request(
                 "POST",
@@ -194,7 +196,19 @@ internal class PluginWorkerBridge(
             auth
         )
         if (!ack.optBoolean("ok")) {
-            logger.warn("Worker did not accept completion for command $commandId.")
+            val failureAck = request(
+                "POST",
+                "/result",
+                JSONObject()
+                    .put("command_id", commandId)
+                    .put("lease_token", leaseToken)
+                    .put("status", "failed")
+                    .put("error", "result_ack_failed"),
+                auth
+            )
+            if (!failureAck.optBoolean("ok")) {
+                logger.warn("Worker did not accept completion or failure for command $commandId.")
+            }
         } else {
             logger.info("Completed read-only IDE command $commandId.")
         }
