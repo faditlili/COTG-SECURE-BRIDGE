@@ -46,11 +46,11 @@
 ## عزل عناوين Worker بين Debug وRelease
 
 - لم يعد عنوان Worker مثبتاً داخل كود Android أو الإضافة؛ كلاهما يقرأ `BuildConfig.WORKER_ORIGIN`.
-- عنوان Debug الافتراضي هو `https://cotg-secure-bridge-test.invalid`، وهو نطاق محجوز لا يحل إلى خدمة فعلية. هذا يمنع اتصال نسخة الاختبار بالإنتاج عند نسيان الإعداد.
-- يمكن تمرير عنوان Worker اختباري بعد إنشاء بيئة اختبار مستقلة باستخدام `COTG_DEBUG_WORKER_ORIGIN` كخاصية Gradle.
+- عنوان Debug الافتراضي هو Worker الاختبار المعزول `https://cotg-secure-bridge-staging.cotg-secure-bridge.workers.dev`، ولا يتصل بالإنتاج.
+- يمكن تغيير العنوان عند الحاجة باستخدام خاصية Gradle `COTG_DEBUG_WORKER_ORIGIN`.
 - عنوان Release الافتراضي أيضاً `.invalid`. يجب تمرير `COTG_RELEASE_WORKER_ORIGIN` صراحةً عند إعداد إصدار معتمد.
 - يرفض Gradle عنوان الإنتاج المعروف في Debug، ويتحقق من أن العنوان HTTPS origin دون مسار أو بيانات اعتماد أو query أو fragment.
-- لا تضبط عنوان اختبار قبل إنشاء Worker اختباري مربوط بقاعدة D1 وKV اختباريتين منفصلتين.
+- بيئة الاختبار الحالية تستخدم D1 وKV منفصلتين. Worker الاختبار مخصص لمسارات الجهاز فقط، ولا يوفر OAuth/MCP.
 
 **قيد متبقٍ:** مصدر `worker.js` ما زال يعرّف OAuth issuer/resource origin ثابتاً للإنتاج. لذلك لا تعتبر OAuth/MCP قابلاً للاختبار على Worker منفصل حتى يصبح هذا الإعداد خاصاً بالبيئة. كما أن `wrangler.toml` الحالي يشير إلى موارد الإنتاج؛ لا تستخدمه للنشر أو لاختبارات التكامل.
 
