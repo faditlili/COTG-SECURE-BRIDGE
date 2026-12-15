@@ -59,7 +59,8 @@ async function readJsonBody(request, maxBytes) {
 
 async function readFormBody(request, maxBytes) {
   const contentType = request.headers.get("Content-Type") || "";
-  if (!contentType.toLowerCase().startsWith("application/x-www-form-urlencoded")) {
+  const mediaType = contentType.split(";", 1)[0].trim().toLowerCase();
+  if (mediaType !== "application/x-www-form-urlencoded") {
     return { ok: false, unsupported: true, tooLarge: false };
   }
   const declaredLength = request.headers.get("Content-Length");
@@ -195,7 +196,8 @@ async function handleMcp(request, env, authProps) {
   if (authProps?.ownerId !== "cotg-owner") return json({ error: "unauthorized" }, 401);
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const contentType = request.headers.get("Content-Type") || "";
-  if (!contentType.toLowerCase().includes("application/json")) return json({ error: "unsupported_media_type" }, 415);
+  const mediaType = contentType.split(";", 1)[0].trim().toLowerCase();
+  if (mediaType !== "application/json") return json({ error: "unsupported_media_type" }, 415);
   const parsedBody = await readJsonBody(request, 64 * 1024);
   if (!parsedBody.ok) return mcpError(null, -32700, parsedBody.tooLarge ? "Request too large" : "Parse error");
   const body = parsedBody.value;
