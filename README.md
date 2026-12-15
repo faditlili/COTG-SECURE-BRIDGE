@@ -44,3 +44,10 @@ node --test tests/*.test.mjs
 ```
 
 A passing static test suite does not replace Android builds or end-to-end tests against isolated Cloudflare test resources.
+
+
+## Isolated staging environment
+
+The repository includes `wrangler.staging.toml` and `worker.staging.js` for a separate Cloudflare Worker, D1 database, and KV namespace. The staging Worker intentionally exposes only the read-only device API; it does **not** implement OAuth or MCP. Its `/health` response reports `mcp: false`.
+
+The Android Debug build defaults to the staging Worker. Before pairing, configure a new high-entropy `PAIRING_CODE` secret on the staging Worker only. Do not reuse production secrets. Release builds continue to default to the non-resolving `.invalid` endpoint unless an explicit approved origin is supplied.
