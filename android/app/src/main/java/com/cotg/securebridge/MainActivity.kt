@@ -87,7 +87,12 @@ class MainActivity : Activity() {
   }
   val response=request("POST","/pair",JSONObject().put("pairing_ticket",ticket),null)
   if(response.optBoolean("ok")) {
-   secrets.save(this,JSONObject().put("device_id",response.getString("device_id")).put("device_token",response.getString("device_token")).toString())
+   val deviceId=response.optString("device_id")
+   val deviceToken=response.optString("device_token")
+   if(!Regex("^cotg_[a-f0-9]{16}$").matches(deviceId) || !Regex("^[a-f0-9]{64}$").matches(deviceToken)) {
+    return showMessage("استجابة هوية الجهاز غير صالحة.")
+   }
+   secrets.save(this,JSONObject().put("device_id",deviceId).put("device_token",deviceToken).toString())
    showMessage("تم ربط الجهاز.")
   } else showMessage("فشل الاقتران: "+response.optString("error","network_error"))
  }
@@ -180,7 +185,13 @@ class MainActivity : Activity() {
   return patterns.any { it.containsMatchIn(value) }
  }
 
- private fun credentials():JSONObject?=try { secrets.load(this)?.let { JSONObject(it) } } catch (_:Exception) { null }
+ private fun credentials():JSONObject?=try {
+  val raw=secrets.load(this) ?: return null
+  val value=JSONObject(raw)
+  val deviceId=value.optString("device_id")
+  val deviceToken=value.optString("device_token")
+  if(Regex("^cotg_[a-f0-9]{16}$").matches(deviceId) && Regex("^[a-f0-9]{64}$").matches(deviceToken)) value else null
+ } catch (_:Exception) { null }
 
  private fun request(method:String,path:String,body:JSONObject?,auth:JSONObject?):JSONObject {
   val c=URL(worker+path).openConnection() as HttpURLConnection
