@@ -54,3 +54,9 @@ test("pairing tickets remain separate from the owner code and have bounded lifet
   assert.match(worker, /10 \* 60 \* 1000/);
   assert.doesNotMatch(worker, /INSERT INTO pairing_tickets[^\n]*PAIRING_CODE/);
 });
+
+test("Content-Length guard parses decimal byte counts", async () => {
+  const worker = await read("worker.js");
+  assert.ok(worker.includes('if (/^\\d+$/.test(declaredLength || "")'));
+  assert.ok(worker.includes("Number(declaredLength) > maxBytes"));
+});
