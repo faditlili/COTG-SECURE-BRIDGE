@@ -39,7 +39,7 @@ test("safeRelativePath rejects traversal, absolute, hidden, reserved, and malfor
     "folder\\file.txt",
     " /README.md",
     "folder/ /file.txt",
-    "bad\\0name",
+    "bad\0name",
     "a".repeat(513),
   ]) {
     assert.equal(safeRelativePath(value), false, JSON.stringify(value));
@@ -51,9 +51,9 @@ test("safeRelativePath rejects drive-like, URI-like, and control-character paths
     "C:/private/file.txt",
     "folder:name.txt",
     "content://provider/document/1",
-    "folder/line\\nbreak.txt",
-    "folder/tab\\tname.txt",
-    "folder/delete\\u007fname.txt",
+    "folder/line\nbreak.txt",
+    "folder/tab\tname.txt",
+    "folder/delete\u007fname.txt",
   ]) {
     assert.equal(safeRelativePath(value), false, JSON.stringify(value));
   }
