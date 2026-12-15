@@ -38,6 +38,10 @@ class ProjectReadService(
             .toList()
     }
 
+    fun validateDirectoryPath(relativePath: String) {
+        require(relativePath.isEmpty() || isValidRequestedPath(relativePath)) { "unsafe_path" }
+    }
+
     fun readOpenFile(relativePath: String): ReadFileResult {
         require(isValidRequestedPath(relativePath)) { "unsafe_path" }
         val root = projectRoot() ?: error("no_active_project")
