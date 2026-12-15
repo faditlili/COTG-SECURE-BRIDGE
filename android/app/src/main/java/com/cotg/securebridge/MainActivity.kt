@@ -428,10 +428,12 @@ class MainActivity : Activity() {
  private fun containsSensitiveMaterial(value:String):Boolean {
   val patterns=listOf(
    Regex("-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----"),
+   Regex("(?i)-----BEGIN PGP PRIVATE KEY BLOCK-----"),
    Regex("\\bgh[pousr]_[A-Za-z0-9_]{20,}\\b"),
    Regex("\\bAKIA[0-9A-Z]{16}\\b"),
    Regex("\\bAIza[0-9A-Za-z_-]{35}\\b"),
-   Regex("\\bxox[baprs]-[A-Za-z0-9-]{10,}\\b")
+   Regex("\\bxox[baprs]-[A-Za-z0-9-]{10,}\\b"),
+   Regex("(?i)(?:api[_-]?key|client[_-]?secret|access[_-]?token)\\s*[:=]\\s*['\"]?[^\\s'\"]{12,}")
   )
   return patterns.any { it.containsMatchIn(value) }
  }
