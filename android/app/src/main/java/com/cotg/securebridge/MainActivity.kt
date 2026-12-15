@@ -308,7 +308,9 @@ class MainActivity : Activity() {
 
  private fun askPairingCode() {
   val input=EditText(this).apply { hint="رمز الاقتران"; inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
-  AlertDialog.Builder(this).setTitle("ربط الجهاز").setView(input).setNegativeButton("إلغاء",null)
+  AlertDialog.Builder(this).setTitle("ربط الجهاز")
+   .setMessage("استخدم رمز اقتران عشوائياً بطول 32 محرفاً أو أكثر. لا تضعه في ملفات المشروع.")
+   .setView(input).setNegativeButton("إلغاء",null)
    .setPositiveButton("ربط") { _,_ -> val code=input.text.toString(); if(code.isNotBlank()) background { pair(code) } }.show()
  }
 
