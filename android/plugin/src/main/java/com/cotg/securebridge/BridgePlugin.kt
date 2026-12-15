@@ -57,8 +57,10 @@ class BridgePlugin : UIExtension {
     override fun activate(): Boolean {
         val context = pluginContext ?: return false
         val projects = projectService
-        if (projects == null) {
-            context.logger.warn("Project service is unavailable; activation is read-only but inactive.")
+        if (projects == null || editorService == null || projectReadService == null) {
+            context.logger.warn(
+                "Required IDE services are unavailable; activation and Worker polling were not started."
+            )
             return false
         }
 
