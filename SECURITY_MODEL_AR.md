@@ -10,7 +10,7 @@ ChatGPT يتصل بخادم MCP المحمي بـ OAuth. Worker يضع أوام�
 - صفحة موافقة مالك الجسر تتطلب `MCP_OWNER_CODE` منفصلاً.
 - Nonce موافقة أحادي الاستخدام لمدة خمس دقائق؛ تخزن D1 بصمته فقط، ويُستهلك بتحديث شرطي ذري يمنع نجاح طلبين متزامنين بالرمز نفسه.
 - حد محاولات الرمز: خمس محاولات لكل IP في 15 دقيقة.
-- OAuth KV مخصص لتخزين رموز وتفويضات OAuth.
+- مكتبة `@cloudflare/workers-oauth-provider@1.4.2` تتطلب KV namespace مربوطاً باسم `OAUTH_KV` لتخزين تسجيلات العملاء والتفويضات والرموز. تخزين nonce موافقة المالك في D1 منفصل ولا يحل محل KV.
 - لكل من تطبيق SAF وإضافة IDE هوية جهاز مستقلة ورمز مستقل مخزن مشفراً في Android Keystore.
 - رمز اقتران الجهاز `PAIRING_CODE` مستقل عن `MCP_OWNER_CODE`، ويجب ألا يقل كل منهما عن 32 محرفاً. يصدر رمز الاقتران تذكرة عشوائية صالحة لعشر دقائق؛ D1 يخزن بصمة التذكرة فقط، وتستهلك ذرياً مرة واحدة.
 - يتطلب إصدار Worker الجديد الترحيلات `0002_pairing_tickets.sql` و`0003_command_leases.sql` و`0004_oauth_attempts.sql` و`0005_pairing_attempts.sql` و`0006_oauth_consents.sql` قبل تشغيله؛ لا يطبق أي ترحيل تلقائياً.
@@ -32,7 +32,7 @@ ChatGPT يتصل بخادم MCP المحمي بـ OAuth. Worker يضع أوام�
 لا أوامر Shell، ولا Git، ولا Gradle، ولا تشغيل اختبارات عن بعد، ولا كتابة، ولا حذف، ولا تعديل إعدادات الجهاز.
 
 ## قبل النشر
-- لا تنشر حتى تستبدل KV ID المؤقت وتضبط MCP_OWNER_CODE.
+- لا تنشر حتى تنشئ KV namespace حقيقياً وتربطه باسم `OAUTH_KV`، وتضبط `MCP_OWNER_CODE`، وتتحقق من `global_fetch_strictly_public` في إعداد Worker الحي.
 - اختبر OAuth discovery وPKCE وCIMD وresource audience وrefresh/revocation.
 - اختبر رفض محاولات المالك الخاطئة، وانتهاء nonce، وتكرار nonce.
 - اختبر كل أداة على Worker وD1 منفصلين عن الإنتاج.
