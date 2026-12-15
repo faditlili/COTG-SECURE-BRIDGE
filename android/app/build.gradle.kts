@@ -1,11 +1,5 @@
 plugins {
     id("com.android.application")
-    id("com.itsaky.androidide.plugins.build") version "1.0.0"
-}
-
-pluginBuilder {
-    pluginName = "COTG-SECURE-BRIDGE"
-    pluginVersion = "0.2.0"
 }
 
 android {
@@ -22,7 +16,5 @@ android {
 }
 
 dependencies {
-    compileOnly("com.itsaky.androidide:plugin-api:1.0.0")
-    compileOnly("androidx.fragment:fragment-ktx:1.6.2")
     implementation("androidx.documentfile:documentfile:1.0.1")
 }
