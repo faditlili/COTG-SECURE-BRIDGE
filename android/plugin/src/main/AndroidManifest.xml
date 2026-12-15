@@ -1,0 +1,21 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="false"
+        android:label="COTG Secure Bridge"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:usesCleartextTraffic="false">
+
+        <meta-data android:name="plugin.id" android:value="com.cotg.securebridge" />
+        <meta-data android:name="plugin.name" android:value="COTG Secure Bridge" />
+        <meta-data android:name="plugin.version" android:value="${pluginVersion}" />
+        <meta-data android:name="plugin.description" android:value="Read-only, authenticated bridge between ChatGPT and the active CodeOnTheGo project." />
+        <meta-data android:name="plugin.author" android:value="faditlili" />
+        <meta-data android:name="plugin.main_class" android:value="com.cotg.securebridge.BridgePlugin" />
+        <meta-data android:name="plugin.min_ide_version" android:value="26.48" />
+        <meta-data android:name="plugin.permissions" android:value="filesystem.read,network.access" />
+        <meta-data android:name="plugin.icon_day" android:value="assets/icon_day.png" />
+        <meta-data android:name="plugin.icon_night" android:value="assets/icon_night.png" />
+    </application>
+</manifest>
