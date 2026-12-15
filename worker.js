@@ -327,6 +327,7 @@ async function authorize(request, env) {
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const attemptsKey = await digest(ip);
   const attemptsNow = new Date().toISOString();
+  await env.DB.prepare("DELETE FROM oauth_attempts WHERE window_expires_at<=?").bind(attemptsNow).run();
   const attemptsRow = await env.DB.prepare(
     "SELECT attempts,window_expires_at FROM oauth_attempts WHERE ip_hash=?"
   ).bind(attemptsKey).first();
