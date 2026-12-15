@@ -144,7 +144,11 @@ internal class PluginWorkerBridge(
         }
         val command = response.optJSONObject("command") ?: return
         val commandId = command.optLong("id", -1L)
-        if (commandId < 1L) return
+        val leaseToken = command.optString("lease_token")
+        if (commandId < 1L || !Regex("^[a-f0-9]{64}$").matches(leaseToken)) {
+            logger.warn("Worker returned an invalid command lease; command was not executed.")
+            return
+        }
         val result = try {
             executeReadCommand(command)
         } catch (error: Exception) {
@@ -153,6 +157,7 @@ internal class PluginWorkerBridge(
                 "/result",
                 JSONObject()
                     .put("command_id", commandId)
+                    .put("lease_token", leaseToken)
                     .put("status", "failed")
                     .put("error", (error.message ?: "read_failed").take(500)),
                 auth
@@ -164,6 +169,7 @@ internal class PluginWorkerBridge(
             "/result",
             JSONObject()
                 .put("command_id", commandId)
+                .put("lease_token", leaseToken)
                 .put("status", "done")
                 .put("result", result),
             auth
