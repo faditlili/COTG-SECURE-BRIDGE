@@ -45,7 +45,7 @@ internal class PluginWorkerBridge(
         }
         AlertDialog.Builder(dialogContext)
             .setTitle("ربط إضافة CodeOnTheGo")
-            .setMessage("أدخل رمز الاقتران المخصص للجهاز. لن يُحفظ الرمز؛ سيُحفظ رمز الجهاز الناتج مشفراً.")
+            .setMessage("أدخل رمز اقتران عشوائياً بطول 32 محرفاً أو أكثر. لن يُحفظ الرمز؛ سيُحفظ رمز الجهاز الناتج مشفراً.")
             .setView(input)
             .setNegativeButton("إلغاء", null)
             .setPositiveButton("ربط") { _, _ ->
