@@ -14,7 +14,8 @@ import java.io.File
  *
  * Observes project lifecycle and owns a bounded read-only service for files
  * already open in the editor. It does not scan arbitrary directories, modify
- * project content, run commands, or start network polling.
+ * project content, or run commands. When activated, its separate bridge worker
+ * polls the configured Worker endpoint only while the plugin remains active.
  */
 class BridgePlugin : UIExtension {
     @Volatile
