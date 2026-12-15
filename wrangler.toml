@@ -9,8 +9,13 @@ binding = "DB"
 database_name = "cotg-command-queue"
 database_id = "652ba5e7-1617-4292-ac9c-847ed7f549de"
 
-# OAuth consent nonces and one-time consumption are stored in D1.
-# No KV namespace is required by the current Worker.
+# The OAuth provider library stores client registrations, grants, and tokens in KV.
+# Create a dedicated namespace, then uncomment and replace the placeholder ID below.
+# Do not deploy until a real namespace ID is configured.
+# [[kv_namespaces]]
+# binding = "OAUTH_KV"
+# id = "REPLACE_WITH_REAL_OAUTH_KV_NAMESPACE_ID"
+# Application consent nonces remain separately stored and consumed atomically in D1.
 
 # Secrets configured out-of-band only:
 # PAIRING_CODE (high-entropy device pairing secret)
