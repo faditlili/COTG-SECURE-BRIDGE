@@ -24,6 +24,8 @@ test("safeRelativePath rejects traversal, absolute, hidden, reserved, and malfor
     ".gradle/caches",
     "credentials/token.json",
     "folder\\file.txt",
+    " /README.md",
+    "folder/ /file.txt",
     "bad\0name",
     "a".repeat(513),
   ]) {
