@@ -425,7 +425,7 @@ async function handleDeviceApi(request, env) {
   }
 
   if (url.pathname === "/pairing-ticket" && request.method === "POST") {
-    if (typeof env.PAIRING_CODE !== "string" || !env.PAIRING_CODE) {
+    if (typeof env.PAIRING_CODE !== "string" || env.PAIRING_CODE.length < 32) {
       return json({ error: "pairing_not_configured" }, 503);
     }
     const parsedBody = await readJsonBody(request, 2048);
