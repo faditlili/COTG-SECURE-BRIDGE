@@ -95,14 +95,16 @@ test("lease migration does not delete command history", async () => {
   assert.doesNotMatch(migration, /DROP TABLE|DELETE FROM|TRUNCATE/i);
 });
 
-test("owner-code rate limiting uses an atomic D1 upsert and hashed IP keys", async () => {
+test("owner-code rate limiting reserves attempts atomically before validating the code", async () => {
   const worker = await read("worker.js");
   const schema = await read("schema.sql");
   const migration = await read("migrations/0004_oauth_attempts.sql");
-  assert.match(worker, /SELECT attempts,window_expires_at FROM oauth_attempts WHERE ip_hash=\?/);
-  assert.match(worker, /ON CONFLICT\(ip_hash\) DO UPDATE SET/);
-  assert.match(worker, /oauth_attempts\.attempts\+1/);
-  assert.match(worker, /await digest\(ip\)/);
+  assert.doesNotMatch(worker, /SELECT attempts,window_expires_at FROM oauth_attempts WHERE ip_hash=/);
+  assert.match(worker, /ON CONFLICT\\(ip_hash\\) DO UPDATE SET/);
+  assert.match(worker, /oauth_attempts\\.attempts\\+1/);
+  assert.match(worker, /updated_at=excluded\\.updated_at RETURNING attempts/);
+  assert.match(worker, /oauthAttempt\\.attempts > 5/);
+  assert.match(worker, /await digest\\(ip\\)/);
   assert.match(schema, /CREATE TABLE oauth_attempts/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS oauth_attempts/);
   assert.match(migration, /ip_hash TEXT PRIMARY KEY/);
@@ -123,14 +125,16 @@ test("expired pairing tickets are pruned without deleting device or command hist
   assert.doesNotMatch(worker, /DELETE FROM devices|DELETE FROM commands/);
 });
 
-test("device pairing-code failures are rate limited atomically per hashed IP", async () => {
+test("device pairing rate limiting reserves attempts atomically before validating the code", async () => {
   const worker = await read("worker.js");
   const schema = await read("schema.sql");
   const migration = await read("migrations/0005_pairing_attempts.sql");
-  assert.match(worker, /SELECT attempts,window_expires_at FROM pairing_attempts WHERE ip_hash=\?/);
-  assert.match(worker, /ON CONFLICT\(ip_hash\) DO UPDATE SET/);
-  assert.match(worker, /pairing_attempts\.attempts\+1/);
-  assert.match(worker, /await digest\(pairingIp\)/);
+  assert.doesNotMatch(worker, /SELECT attempts,window_expires_at FROM pairing_attempts WHERE ip_hash=/);
+  assert.match(worker, /ON CONFLICT\\(ip_hash\\) DO UPDATE SET/);
+  assert.match(worker, /pairing_attempts\\.attempts\\+1/);
+  assert.match(worker, /updated_at=excluded\\.updated_at RETURNING attempts/);
+  assert.match(worker, /pairingAttempt\\.attempts > 5/);
+  assert.match(worker, /await digest\\(pairingIp\\)/);
   assert.match(schema, /CREATE TABLE pairing_attempts/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS pairing_attempts/);
 });
