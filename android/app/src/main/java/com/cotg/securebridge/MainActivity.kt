@@ -28,7 +28,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class MainActivity : Activity() {
- private val worker = "https://cotg-secure-bridge.cotg-secure-bridge.workers.dev"
+ private val worker = BuildConfig.WORKER_ORIGIN
  private val secrets = SecretStore()
  private lateinit var status: TextView
  private val busy = AtomicBoolean(false)
@@ -311,7 +311,11 @@ class MainActivity : Activity() {
   AlertDialog.Builder(this).setTitle("ربط الجهاز")
    .setMessage("استخدم رمز اقتران عشوائياً بطول 32 محرفاً أو أكثر. لا تضعه في ملفات المشروع.")
    .setView(input).setNegativeButton("إلغاء",null)
-   .setPositiveButton("ربط") { _,_ -> val code=input.text.toString(); if(code.isNotBlank()) background { pair(code) } }.show()
+   .setPositiveButton("ربط") { _,_ ->
+    val code=input.text.toString()
+    if(code.length < 32) showMessage("رمز الاقتران يجب أن يحتوي على 32 محرفاً على الأقل.")
+    else background { pair(code) }
+   }.show()
  }
 
  private fun pair(code:String) {
