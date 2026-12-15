@@ -8,6 +8,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.text.InputType
+import java.io.ByteArrayOutputStream
 import androidx.documentfile.provider.DocumentFile
 import org.json.JSONArray
 import org.json.JSONObject
@@ -67,7 +69,7 @@ class MainActivity : Activity() {
  }
 
  private fun askPairingCode() {
-  val input=EditText(this).apply { hint="رمز الاقتران" }
+  val input=EditText(this).apply { hint="رمز الاقتران"; inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
   AlertDialog.Builder(this).setTitle("ربط الجهاز").setView(input).setNegativeButton("إلغاء",null)
    .setPositiveButton("ربط") { _,_ -> val code=input.text.toString(); if(code.isNotBlank()) background { pair(code) } }.show()
  }
@@ -159,7 +161,7 @@ class MainActivity : Activity() {
 
  private fun safeName(name:String?):Boolean {
   if(name.isNullOrBlank() || name.startsWith(".")) return false
-  if(name.any { it.code < 0x20 || it.code == 0x7f }) return false
+  if(name.contains(':') || name.any { it.code < 0x20 || it.code == 0x7f }) return false
   val normalized=name.lowercase()
   if(reservedNames.contains(normalized)) return false
   if(sensitiveExactNames.contains(normalized)) return false
@@ -189,7 +191,19 @@ class MainActivity : Activity() {
    if(body!=null) { c.doOutput=true; c.setRequestProperty("Content-Type","application/json"); c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) } }
    val code=c.responseCode
    val stream=if(code in 200..299) c.inputStream else c.errorStream
-   val responseText=stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+   val responseText=stream?.use { input ->
+    val output=ByteArrayOutputStream()
+    val buffer=ByteArray(4096)
+    var total=0
+    while(true) {
+     val count=input.read(buffer)
+     if(count<0) break
+     total+=count
+     require(total<=128*1024) { "worker_response_too_large" }
+     output.write(buffer,0,count)
+    }
+    String(output.toByteArray(),Charsets.UTF_8)
+   }.orEmpty()
    val parsed=if(responseText.isBlank()) JSONObject() else JSONObject(responseText)
    if(code !in 200..299 && !parsed.has("error")) parsed.put("error","http_$code")
    return parsed
