@@ -73,3 +73,18 @@ test("standalone client bounds Worker response reads", async () => {
   const app = await readAndroid("app/src/main/java/com/cotg/securebridge/MainActivity.kt");
   assert.ok(app.includes("total<=128*1024"));
 });
+
+test("plugin activation requires both project and editor services", async () => {
+  const bridge = await readAndroid("plugin/src/main/java/com/cotg/securebridge/BridgePlugin.kt");
+  assert.ok(bridge.includes("projects == null || editorService == null || projectReadService == null"));
+});
+
+test("pairing dialogs use an Activity context and standalone credentials are validated", async () => {
+  const plugin = await readAndroid("plugin/src/main/java/com/cotg/securebridge/PluginWorkerBridge.kt");
+  const app = await readAndroid("app/src/main/java/com/cotg/securebridge/MainActivity.kt");
+  const secretStore = await readAndroid("app/src/main/java/com/cotg/securebridge/SecretStore.kt");
+  assert.ok(plugin.includes("EditText(dialogContext)"));
+  assert.ok(app.includes('Regex("^cotg_[a-f0-9]{16}$")'));
+  assert.ok(app.includes('Regex("^[a-f0-9]{64}$")'));
+  assert.ok(secretStore.includes(".commit()"));
+});
