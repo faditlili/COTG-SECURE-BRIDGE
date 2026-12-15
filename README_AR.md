@@ -43,6 +43,17 @@
 - القراءة النصية القصوى 16 KiB لكل ملف.
 - رمز OAuth وبيانات الجهاز منفصلة؛ لا تضع الأسرار في Git أو ملفات المشروع.
 
+## عزل عناوين Worker بين Debug وRelease
+
+- لم يعد عنوان Worker مثبتاً داخل كود Android أو الإضافة؛ كلاهما يقرأ `BuildConfig.WORKER_ORIGIN`.
+- عنوان Debug الافتراضي هو `https://cotg-secure-bridge-test.invalid`، وهو نطاق محجوز لا يحل إلى خدمة فعلية. هذا يمنع اتصال نسخة الاختبار بالإنتاج عند نسيان الإعداد.
+- يمكن تمرير عنوان Worker اختباري بعد إنشاء بيئة اختبار مستقلة باستخدام `COTG_DEBUG_WORKER_ORIGIN` كخاصية Gradle.
+- عنوان Release الافتراضي أيضاً `.invalid`. يجب تمرير `COTG_RELEASE_WORKER_ORIGIN` صراحةً عند إعداد إصدار معتمد.
+- يرفض Gradle عنوان الإنتاج المعروف في Debug، ويتحقق من أن العنوان HTTPS origin دون مسار أو بيانات اعتماد أو query أو fragment.
+- لا تضبط عنوان اختبار قبل إنشاء Worker اختباري مربوط بقاعدة D1 وKV اختباريتين منفصلتين.
+
+**قيد متبقٍ:** مصدر `worker.js` ما زال يعرّف OAuth issuer/resource origin ثابتاً للإنتاج. لذلك لا تعتبر OAuth/MCP قابلاً للاختبار على Worker منفصل حتى يصبح هذا الإعداد خاصاً بالبيئة. كما أن `wrangler.toml` الحالي يشير إلى موارد الإنتاج؛ لا تستخدمه للنشر أو لاختبارات التكامل.
+
 ## إعداد Cloudflare
 
 راجع `MCP_SETUP_AR.md` و`SECURITY_MODEL_AR.md` و`CLOUDFLARE_READINESS_AR.md`. إعداد الإنتاج الحالي يحتوي D1 وKV والسرّين وإعدادات compatibility وobservability، لكن مصدر OAuth/MCP الجديد لم يُنشر بعد. لا تعِد تطبيق migrations `0002`–`0006` على D1 الإنتاجية.
