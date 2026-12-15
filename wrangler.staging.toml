@@ -1,0 +1,32 @@
+name = "cotg-secure-bridge-staging"
+main = "worker.staging.js"
+workers_dev = true
+compatibility_date = "2026-12-15"
+compatibility_flags = ["global_fetch_strictly_public"]
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = false
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = false
+persist = false
+head_sampling_rate = 0
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cotg-secure-bridge-staging"
+database_id = "4bf229ab-e868-4bce-8475-792ba394a8c3"
+
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "72fb14c2b14d4ea2a6fa4d1f433e9bd9"
+
+# Configure PAIRING_CODE as a Cloudflare Worker secret in this staging Worker only.
+# Never copy the production secret and never commit a secret value.
