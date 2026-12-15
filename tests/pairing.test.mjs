@@ -178,3 +178,13 @@ test("OAuth consent nonces are stored hashed and consumed atomically exactly onc
   assert.ok(migration.includes("used_at TEXT"));
   assert.doesNotMatch(migration, /DROP TABLE|DELETE FROM|ALTER TABLE devices|ALTER TABLE commands/i);
 });
+
+
+test("OAuth readiness no longer requires the obsolete OAUTH_KV binding", async () => {
+  const worker = await read("worker.js");
+  const config = await read("wrangler.toml");
+  assert.ok(worker.includes("MCP_OWNER_CODE"));
+  assert.ok(!worker.includes("env.OAUTH_KV"));
+  assert.ok(!config.includes('binding = "OAUTH_KV"'));
+  assert.ok(config.includes('binding = "DB"'));
+});
