@@ -57,3 +57,19 @@ test("plugin module reuses the existing day and night icon assets", async () => 
   const build = await readAndroid("plugin/build.gradle.kts");
   assert.match(build, /assets\.srcDir\("\.\.\/app\/src\/main\/assets"\)/);
 });
+
+test("all Android readers reject colon and control characters in path segments", async () => {
+  const app = await readAndroid("app/src/main/java/com/cotg/securebridge/MainActivity.kt");
+  const pluginReader = await readAndroid("plugin/src/main/java/com/cotg/securebridge/ProjectReadService.kt");
+  const pluginBridge = await readAndroid("plugin/src/main/java/com/cotg/securebridge/PluginWorkerBridge.kt");
+
+  assert.ok(app.includes("name.contains(':') || name.any { it.code < 0x20 || it.code == 0x7f }"));
+  assert.ok(pluginReader.includes("name.contains(':') || name.any { it.code < 0x20 || it.code == 0x7f }"));
+  assert.ok(pluginBridge.includes("!directory.contains(':')"));
+  assert.ok(pluginBridge.includes("directory.none { it.code < 0x20 || it.code == 0x7f }"));
+});
+
+test("standalone client bounds Worker response reads", async () => {
+  const app = await readAndroid("app/src/main/java/com/cotg/securebridge/MainActivity.kt");
+  assert.ok(app.includes("total<=128*1024"));
+});
