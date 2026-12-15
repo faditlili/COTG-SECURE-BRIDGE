@@ -13,7 +13,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.cotg.securebridge.plugin"
+        applicationId = "com.cotg.securebridge"
         minSdk = 26
         targetSdk = 36
         versionCode = 2
