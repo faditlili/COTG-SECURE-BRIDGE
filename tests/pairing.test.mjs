@@ -138,3 +138,12 @@ test("device pairing rate limiting reserves attempts atomically before validatin
   assert.match(schema, /CREATE TABLE pairing_attempts/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS pairing_attempts/);
 });
+
+
+test("MCP and OAuth reject media types with invalid suffixes while allowing parameters", async () => {
+  const worker = await read("worker.js");
+  assert.ok(worker.includes('mediaType !== "application/json"'));
+  assert.ok(worker.includes('mediaType !== "application/x-www-form-urlencoded"'));
+  assert.ok(!worker.includes('contentType.toLowerCase().includes("application/json")'));
+  assert.ok(!worker.includes('contentType.toLowerCase().startsWith("application/x-www-form-urlencoded")'));
+});
