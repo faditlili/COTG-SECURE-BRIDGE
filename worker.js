@@ -332,7 +332,7 @@ async function handleDeviceApi(request, env) {
       typeof body?.pairing_code !== "string" ||
       deviceName.length < 1 ||
       deviceName.length > 60 ||
-      /[\\u0000-\\u001f\\u007f]/.test(deviceName)
+      /[\u0000-\u001f\u007f]/.test(deviceName)
     ) {
       return json({ error: "invalid_pairing_request" }, 400);
     }
