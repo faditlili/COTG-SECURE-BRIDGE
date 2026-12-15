@@ -29,7 +29,7 @@ internal class PluginWorkerBridge(
     private val logger: PluginLogger,
     private val readService: () -> ProjectReadService?,
 ) {
-    private val workerOrigin = "https://cotg-secure-bridge.cotg-secure-bridge.workers.dev"
+    private val workerOrigin = BuildConfig.WORKER_ORIGIN
     private companion object { const val MAX_RESPONSE_BYTES = 128 * 1024 }
     private val store = PluginDeviceStore(context, pluginId)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -50,8 +50,8 @@ internal class PluginWorkerBridge(
             .setNegativeButton("إلغاء", null)
             .setPositiveButton("ربط") { _, _ ->
                 val pairingCode = input.text?.toString().orEmpty()
-                if (pairingCode.isBlank()) {
-                    showMessage("رمز الاقتران فارغ.")
+                if (pairingCode.length < 32) {
+                    showMessage("رمز الاقتران يجب أن يحتوي على 32 محرفاً على الأقل.")
                 } else {
                     pair(pairingCode)
                 }
