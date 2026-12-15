@@ -21,6 +21,42 @@ const text = (value, status = 200) =>
     headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
   });
 
+async function readJsonBody(request, maxBytes) {
+  const declaredLength = request.headers.get("Content-Length");
+  if (/^\\d+$/.test(declaredLength || "") && Number(declaredLength) > maxBytes) {
+    return { ok: false, tooLarge: true };
+  }
+  const reader = request.body?.getReader();
+  if (!reader) return { ok: false, tooLarge: false };
+
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return { ok: false, tooLarge: true };
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    const value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    return { ok: true, value };
+  } catch {
+    return { ok: false, tooLarge: false };
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 async function digest(value) {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -120,8 +156,13 @@ async function handleMcp(request, env, authProps) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const contentType = request.headers.get("Content-Type") || "";
   if (!contentType.toLowerCase().includes("application/json")) return json({ error: "unsupported_media_type" }, 415);
-  const body = await request.json().catch(() => null);
-  if (!body || body.jsonrpc !== "2.0" || typeof body.method !== "string") return mcpError(body?.id ?? null, -32600, "Invalid Request");
+  const parsedBody = await readJsonBody(request, 64 * 1024);
+  if (!parsedBody.ok) return mcpError(null, -32700, parsedBody.tooLarge ? "Request too large" : "Parse error");
+  const body = parsedBody.value;
+  if (!body || typeof body !== "object" || Array.isArray(body) ||
+    body.jsonrpc !== "2.0" || typeof body.method !== "string") {
+    return mcpError(body?.id ?? null, -32600, "Invalid Request");
+  }
   const id = body.id ?? null;
   if (body.method === "initialize") {
     return mcpResult(id, {
@@ -326,7 +367,9 @@ async function handleDeviceApi(request, env) {
     if (typeof env.PAIRING_CODE !== "string" || !env.PAIRING_CODE) {
       return json({ error: "pairing_not_configured" }, 503);
     }
-    const body = await request.json().catch(() => null);
+    const parsedBody = await readJsonBody(request, 2048);
+    if (!parsedBody.ok) return json({ error: parsedBody.tooLarge ? "request_too_large" : "invalid_json" }, parsedBody.tooLarge ? 413 : 400);
+    const body = parsedBody.value;
     const deviceName = typeof body?.device_name === "string" ? body.device_name.trim() : "";
     if (
       typeof body?.pairing_code !== "string" ||
@@ -353,7 +396,9 @@ async function handleDeviceApi(request, env) {
   }
 
   if (url.pathname === "/pair" && request.method === "POST") {
-    const body = await request.json().catch(() => null);
+    const parsedBody = await readJsonBody(request, 2048);
+    if (!parsedBody.ok) return json({ error: parsedBody.tooLarge ? "request_too_large" : "invalid_json" }, parsedBody.tooLarge ? 413 : 400);
+    const body = parsedBody.value;
     if (typeof body?.pairing_ticket !== "string" || !/^[a-f0-9]{64}$/.test(body.pairing_ticket)) {
       return json({ error: "invalid_pairing_ticket" }, 400);
     }
@@ -388,6 +433,10 @@ async function handleDeviceApi(request, env) {
   if (!device) return json({ error: "unauthorized" }, 401);
 
   if (url.pathname === "/poll") {
+    const parsedBody = await readJsonBody(request, 1024);
+    if (!parsedBody.ok || !parsedBody.value || typeof parsedBody.value !== "object" || Array.isArray(parsedBody.value)) {
+      return json({ error: parsedBody.tooLarge ? "request_too_large" : "invalid_poll_request" }, parsedBody.tooLarge ? 413 : 400);
+    }
     const now = new Date().toISOString();
     const stale = new Date(Date.now() - 90000).toISOString();
     const row = await env.DB.prepare(
@@ -414,8 +463,11 @@ async function handleDeviceApi(request, env) {
     return json({ command: { id: row.id, kind: row.kind, payload, expires_at: row.expires_at } });
   }
 
-  const body = await request.json().catch(() => null);
-  if (!body || !Number.isSafeInteger(body.command_id) || !["done", "failed"].includes(body.status)) {
+  const parsedBody = await readJsonBody(request, 128 * 1024);
+  if (!parsedBody.ok) return json({ error: parsedBody.tooLarge ? "request_too_large" : "invalid_json" }, parsedBody.tooLarge ? 413 : 400);
+  const body = parsedBody.value;
+  if (!body || typeof body !== "object" || Array.isArray(body) ||
+    !Number.isSafeInteger(body.command_id) || !["done", "failed"].includes(body.status)) {
     return json({ error: "invalid_result" }, 400);
   }
   if (body.result !== undefined && body.result !== null &&
