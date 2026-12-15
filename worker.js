@@ -63,7 +63,7 @@ async function readFormBody(request, maxBytes) {
     return { ok: false, unsupported: true, tooLarge: false };
   }
   const declaredLength = request.headers.get("Content-Length");
-  if (/^\\d+$/.test(declaredLength || "") && Number(declaredLength) > maxBytes) {
+  if (/^\d+$/.test(declaredLength || "") && Number(declaredLength) > maxBytes) {
     return { ok: false, unsupported: false, tooLarge: true };
   }
   const reader = request.body?.getReader();
