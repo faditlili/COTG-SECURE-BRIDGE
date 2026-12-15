@@ -94,3 +94,16 @@ test("lease migration does not delete command history", async () => {
   const migration = await read("migrations/0003_command_leases.sql");
   assert.doesNotMatch(migration, /DROP TABLE|DELETE FROM|TRUNCATE/i);
 });
+
+test("owner-code rate limiting uses an atomic D1 upsert and hashed IP keys", async () => {
+  const worker = await read("worker.js");
+  const schema = await read("schema.sql");
+  const migration = await read("migrations/0004_oauth_attempts.sql");
+  assert.match(worker, /SELECT attempts,window_expires_at FROM oauth_attempts WHERE ip_hash=\?/);
+  assert.match(worker, /ON CONFLICT\(ip_hash\) DO UPDATE SET/);
+  assert.match(worker, /oauth_attempts\.attempts\+1/);
+  assert.match(worker, /await digest\(ip\)/);
+  assert.match(schema, /CREATE TABLE oauth_attempts/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS oauth_attempts/);
+  assert.match(migration, /ip_hash TEXT PRIMARY KEY/);
+});
