@@ -122,3 +122,15 @@ test("expired pairing tickets are pruned without deleting device or command hist
   assert.match(worker, /DELETE FROM pairing_tickets WHERE expires_at<=\?/);
   assert.doesNotMatch(worker, /DELETE FROM devices|DELETE FROM commands/);
 });
+
+test("device pairing-code failures are rate limited atomically per hashed IP", async () => {
+  const worker = await read("worker.js");
+  const schema = await read("schema.sql");
+  const migration = await read("migrations/0005_pairing_attempts.sql");
+  assert.match(worker, /SELECT attempts,window_expires_at FROM pairing_attempts WHERE ip_hash=\?/);
+  assert.match(worker, /ON CONFLICT\(ip_hash\) DO UPDATE SET/);
+  assert.match(worker, /pairing_attempts\.attempts\+1/);
+  assert.match(worker, /await digest\(pairingIp\)/);
+  assert.match(schema, /CREATE TABLE pairing_attempts/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS pairing_attempts/);
+});
