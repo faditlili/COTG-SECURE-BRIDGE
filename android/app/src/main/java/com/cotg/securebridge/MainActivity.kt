@@ -18,6 +18,8 @@ import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class MainActivity : Activity() {
  private val worker = "https://cotg-secure-bridge.cotg-secure-bridge.workers.dev"
@@ -111,6 +113,12 @@ class MainActivity : Activity() {
    if(id<1 || !Regex("^[a-f0-9]{64}$").matches(leaseToken)) {
     return@background showMessage("بيانات حجز المهمة غير صالحة؛ لم يتم تنفيذها.")
    }
+   val heartbeat=Executors.newSingleThreadScheduledExecutor()
+   heartbeat.scheduleAtFixedRate({
+    try {
+     request("POST","/heartbeat",JSONObject().put("command_id",id).put("lease_token",leaseToken),headers)
+    } catch (_:Exception) { }
+   },30,30,TimeUnit.SECONDS)
    try {
     val result=executeReadCommand(cmd)
     val ack=request("POST","/result",JSONObject().put("command_id",id).put("lease_token",leaseToken).put("status","done").put("result",result),headers)
@@ -119,6 +127,8 @@ class MainActivity : Activity() {
    } catch(e:Exception) {
     request("POST","/result",JSONObject().put("command_id",id).put("lease_token",leaseToken).put("status","failed").put("error",(e.message ?: "operation_failed").take(500)),headers)
     showMessage("تعذر تنفيذ الطلب رقم "+id)
+   } finally {
+    heartbeat.shutdownNow()
    }
   }
  }
