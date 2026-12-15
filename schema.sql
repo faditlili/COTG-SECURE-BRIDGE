@@ -36,6 +36,8 @@ CREATE TABLE commands (
   created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL,
   claimed_at TEXT,
+  lease_token_hash TEXT,
+  lease_expires_at TEXT,
   completed_at TEXT,
   result_json TEXT,
   error_text TEXT,
