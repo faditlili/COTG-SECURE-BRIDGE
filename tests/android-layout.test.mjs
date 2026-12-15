@@ -132,3 +132,16 @@ test("standalone app uses a dark native theme to match its dashboard and dialogs
   assert.ok(manifest.includes("@android:style/Theme.Material.NoActionBar"));
   assert.ok(!manifest.includes("Theme.Material.Light.NoActionBar"));
 });
+
+
+test("standalone and IDE readers block PGP private keys and credential assignments", async () => {
+  const sources = [
+    await readAndroid("app/src/main/java/com/cotg/securebridge/MainActivity.kt"),
+    await readAndroid("plugin/src/main/java/com/cotg/securebridge/ProjectReadService.kt"),
+  ];
+  for (const source of sources) {
+    assert.ok(source.includes("PGP PRIVATE KEY BLOCK"));
+    assert.ok(source.includes("client[_-]?secret"));
+    assert.ok(source.includes("access[_-]?token"));
+  }
+});
