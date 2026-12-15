@@ -5,6 +5,7 @@ ChatGPT يتصل بخادم MCP المحمي بـ OAuth. Worker يضع أوام�
 
 ## المصادقة
 - OAuth 2.1 عبر حزمة Cloudflare الرسمية.
+- `scopesSupported` يحدد ما يستطيع خادم التفويض منحه، و`requiredScopes: ["bridge:read"]` يعلن الحد الأدنى المطلوب من مورد MCP. المكتبة لا تفرض `requiredScopes` تلقائياً؛ لذلك يمرر Worker `ctx.auth` الموثّق إلى المعالج ويتحقق من وجود النطاق الدقيق `bridge:read` في كل طلب، وإلا يرد `403 insufficient_scope` قبل أي عملية.
 - Authorization Code + PKCE S256.
 - CIMD مفعّل مع `global_fetch_strictly_public` لحماية جلب وثائق تعريف العميل.
 - صفحة موافقة مالك الجسر تتطلب `MCP_OWNER_CODE` منفصلاً.
