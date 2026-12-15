@@ -152,3 +152,13 @@ test("pairing endpoint requires a high-entropy secret of at least 32 characters"
   const worker = await read("worker.js");
   assert.match(worker, /typeof env\\.PAIRING_CODE !== "string" \\|\\| env\\.PAIRING_CODE\\.length < 32/);
 });
+
+test("poll marks expired queued and leased commands expired without deleting history", async () => {
+  const worker = await read("worker.js");
+  const expiryUpdate = worker.indexOf("UPDATE commands SET status='expired',lease_token_hash=NULL,lease_expires_at=NULL WHERE device_id=? AND expires_at<=?");
+  const leaseClaim = worker.indexOf("UPDATE commands SET status='leased'");
+  assert.ok(expiryUpdate >= 0);
+  assert.ok(leaseClaim > expiryUpdate);
+  assert.ok(worker.includes("status IN ('queued','leased')"));
+  assert.doesNotMatch(worker, /DELETE FROM commands/);
+});
