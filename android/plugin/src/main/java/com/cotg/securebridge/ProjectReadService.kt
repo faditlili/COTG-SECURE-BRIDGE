@@ -81,6 +81,7 @@ class ProjectReadService(
 
     companion object {
         private fun isAllowedName(name: String): Boolean {
+            if (name.contains(':') || name.any { it.code < 0x20 || it.code == 0x7f }) return false
             val lower = name.lowercase()
             if (SENSITIVE_EXACT_NAMES.contains(lower)) return false
             if (SENSITIVE_EXTENSIONS.containsMatchIn(lower)) return false
