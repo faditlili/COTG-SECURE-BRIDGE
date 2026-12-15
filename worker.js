@@ -441,9 +441,28 @@ async function handleDeviceApi(request, env) {
     ) {
       return json({ error: "invalid_pairing_request" }, 400);
     }
+    const pairingIp = request.headers.get("CF-Connecting-IP") || "unknown";
+    const pairingIpHash = await digest(pairingIp);
+    const pairingNow = new Date().toISOString();
+    await env.DB.prepare("DELETE FROM pairing_attempts WHERE window_expires_at<=?").bind(pairingNow).run();
+    const pairingAttempts = await env.DB.prepare(
+      "SELECT attempts,window_expires_at FROM pairing_attempts WHERE ip_hash=?"
+    ).bind(pairingIpHash).first();
+    if (pairingAttempts && pairingAttempts.window_expires_at > pairingNow && pairingAttempts.attempts >= 5) {
+      return json({ error: "pairing_rate_limited" }, 429);
+    }
     if (!await constantTimeEqual(body.pairing_code, env.PAIRING_CODE)) {
+      const pairingWindowExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+      await env.DB.prepare(
+        "INSERT INTO pairing_attempts (ip_hash,attempts,window_expires_at,updated_at) VALUES (?,1,?,?) " +
+        "ON CONFLICT(ip_hash) DO UPDATE SET " +
+        "attempts=CASE WHEN pairing_attempts.window_expires_at<=? THEN 1 ELSE pairing_attempts.attempts+1 END, " +
+        "window_expires_at=CASE WHEN pairing_attempts.window_expires_at<=? THEN excluded.window_expires_at ELSE pairing_attempts.window_expires_at END, " +
+        "updated_at=excluded.updated_at"
+      ).bind(pairingIpHash, pairingWindowExpiresAt, pairingNow, pairingNow, pairingNow).run();
       return json({ error: "invalid_pairing_code" }, 401);
     }
+    await env.DB.prepare("DELETE FROM pairing_attempts WHERE ip_hash=?").bind(pairingIpHash).run();
 
     // The owner secret only mints a short-lived, single-use ticket. It is never
     // stored in D1 and is not needed for subsequent device authentication.
