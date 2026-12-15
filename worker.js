@@ -375,10 +375,15 @@ async function authorize(request, env) {
   const attemptsKey = await digest(ip);
   const attemptsNow = new Date().toISOString();
   await env.DB.prepare("DELETE FROM oauth_attempts WHERE window_expires_at<=?").bind(attemptsNow).run();
-  const attemptsRow = await env.DB.prepare(
-    "SELECT attempts,window_expires_at FROM oauth_attempts WHERE ip_hash=?"
-  ).bind(attemptsKey).first();
-  if (attemptsRow && attemptsRow.window_expires_at > attemptsNow && attemptsRow.attempts >= 5) {
+  const windowExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+  const oauthAttempt = await env.DB.prepare(
+    "INSERT INTO oauth_attempts (ip_hash,attempts,window_expires_at,updated_at) VALUES (?,1,?,?) " +
+    "ON CONFLICT(ip_hash) DO UPDATE SET " +
+    "attempts=CASE WHEN oauth_attempts.window_expires_at<=? THEN 1 ELSE oauth_attempts.attempts+1 END, " +
+    "window_expires_at=CASE WHEN oauth_attempts.window_expires_at<=? THEN excluded.window_expires_at ELSE oauth_attempts.window_expires_at END, " +
+    "updated_at=excluded.updated_at RETURNING attempts"
+  ).bind(attemptsKey, windowExpiresAt, attemptsNow, attemptsNow, attemptsNow).first();
+  if (!oauthAttempt || oauthAttempt.attempts > 5) {
     return text("Too many attempts. Wait 15 minutes and restart authorization.", 429);
   }
 
@@ -386,14 +391,6 @@ async function authorize(request, env) {
   const validCode = typeof submittedCode === "string" &&
     await constantTimeEqual(submittedCode, env.MCP_OWNER_CODE);
   if (!validCode) {
-    const windowExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-    await env.DB.prepare(
-      "INSERT INTO oauth_attempts (ip_hash,attempts,window_expires_at,updated_at) VALUES (?,1,?,?) " +
-      "ON CONFLICT(ip_hash) DO UPDATE SET " +
-      "attempts=CASE WHEN oauth_attempts.window_expires_at<=? THEN 1 ELSE oauth_attempts.attempts+1 END, " +
-      "window_expires_at=CASE WHEN oauth_attempts.window_expires_at<=? THEN excluded.window_expires_at ELSE oauth_attempts.window_expires_at END, " +
-      "updated_at=excluded.updated_at"
-    ).bind(attemptsKey, windowExpiresAt, attemptsNow, attemptsNow, attemptsNow).run();
     return text("Owner code is incorrect. Restart authorization from ChatGPT.", 401);
   }
   await env.DB.prepare("DELETE FROM oauth_attempts WHERE ip_hash=?").bind(attemptsKey).run();
@@ -445,21 +442,18 @@ async function handleDeviceApi(request, env) {
     const pairingIpHash = await digest(pairingIp);
     const pairingNow = new Date().toISOString();
     await env.DB.prepare("DELETE FROM pairing_attempts WHERE window_expires_at<=?").bind(pairingNow).run();
-    const pairingAttempts = await env.DB.prepare(
-      "SELECT attempts,window_expires_at FROM pairing_attempts WHERE ip_hash=?"
-    ).bind(pairingIpHash).first();
-    if (pairingAttempts && pairingAttempts.window_expires_at > pairingNow && pairingAttempts.attempts >= 5) {
+    const pairingWindowExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+    const pairingAttempt = await env.DB.prepare(
+      "INSERT INTO pairing_attempts (ip_hash,attempts,window_expires_at,updated_at) VALUES (?,1,?,?) " +
+      "ON CONFLICT(ip_hash) DO UPDATE SET " +
+      "attempts=CASE WHEN pairing_attempts.window_expires_at<=? THEN 1 ELSE pairing_attempts.attempts+1 END, " +
+      "window_expires_at=CASE WHEN pairing_attempts.window_expires_at<=? THEN excluded.window_expires_at ELSE pairing_attempts.window_expires_at END, " +
+      "updated_at=excluded.updated_at RETURNING attempts"
+    ).bind(pairingIpHash, pairingWindowExpiresAt, pairingNow, pairingNow, pairingNow).first();
+    if (!pairingAttempt || pairingAttempt.attempts > 5) {
       return json({ error: "pairing_rate_limited" }, 429);
     }
     if (!await constantTimeEqual(body.pairing_code, env.PAIRING_CODE)) {
-      const pairingWindowExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-      await env.DB.prepare(
-        "INSERT INTO pairing_attempts (ip_hash,attempts,window_expires_at,updated_at) VALUES (?,1,?,?) " +
-        "ON CONFLICT(ip_hash) DO UPDATE SET " +
-        "attempts=CASE WHEN pairing_attempts.window_expires_at<=? THEN 1 ELSE pairing_attempts.attempts+1 END, " +
-        "window_expires_at=CASE WHEN pairing_attempts.window_expires_at<=? THEN excluded.window_expires_at ELSE pairing_attempts.window_expires_at END, " +
-        "updated_at=excluded.updated_at"
-      ).bind(pairingIpHash, pairingWindowExpiresAt, pairingNow, pairingNow, pairingNow).run();
       return json({ error: "invalid_pairing_code" }, 401);
     }
     await env.DB.prepare("DELETE FROM pairing_attempts WHERE ip_hash=?").bind(pairingIpHash).run();
