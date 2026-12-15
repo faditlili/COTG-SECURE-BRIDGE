@@ -185,6 +185,7 @@ test("staging Worker is device-only and uses isolated resources", async () => {
   const worker = await readFile(new URL("../worker.staging.js", import.meta.url), "utf8");
   const config = await readFile(new URL("../wrangler.staging.toml", import.meta.url), "utf8");
   assert.match(worker, /environment: "staging-device-api"/);
+  assert.doesNotMatch(worker, /git_status|gradle_version|gradle_tasks|shell|execute_command/);
   assert.match(worker, /mcp: false/);
   assert.doesNotMatch(worker, /OAuthProvider|WorkerEntrypoint|cotg-secure-bridge\.cotg-secure-bridge\.workers\.dev/);
   assert.match(worker, /\["list_dir", "read_file"\]\.includes\(row\.kind\)/);
