@@ -57,3 +57,15 @@
 ## إعداد Cloudflare
 
 راجع `MCP_SETUP_AR.md` و`SECURITY_MODEL_AR.md` و`CLOUDFLARE_READINESS_AR.md`. إعداد الإنتاج الحالي يحتوي D1 وKV والسرّين وإعدادات compatibility وobservability، لكن مصدر OAuth/MCP الجديد لم يُنشر بعد. لا تعِد تطبيق migrations `0002`–`0006` على D1 الإنتاجية.
+
+
+## بيئة الاختبار المعزولة على Cloudflare
+
+تم إنشاء موارد اختبار مستقلة عن الإنتاج:
+- Worker: `cotg-secure-bridge-staging`
+- D1: `cotg-secure-bridge-staging`
+- KV: `cotg-secure-bridge-staging-oauth`
+
+ملفا الإعداد والمصدر هما `wrangler.staging.toml` و`worker.staging.js`. هذا Worker مخصص لاختبار واجهات الجهاز فقط، ولا يحتوي OAuth أو MCP؛ لذلك يعلن مسار الصحة `mcp: false`. لا تعتبر هذه البيئة اختباراً كاملاً لاتصال ChatGPT عبر OAuth/MCP.
+
+إعداد Debug في Android يتجه افتراضياً إلى Worker الاختبار، بينما يبقى Release على عنوان غير قابل للحل حتى تمرير عنوان معتمد صراحةً. قبل اختبار الاقتران يجب إضافة سر جديد مستقل باسم `PAIRING_CODE` إلى Worker الاختبار من لوحة Cloudflare. لا تنسخ سر الإنتاج ولا ترسل قيمة السر في GitHub أو المحادثة.
