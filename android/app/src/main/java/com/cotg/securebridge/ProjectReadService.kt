@@ -76,18 +76,18 @@ class ProjectReadService(
         return relative
     }
 
-    private fun isAllowedName(name: String): Boolean {
-        val lower = name.lowercase()
-        if (SENSITIVE_EXACT_NAMES.contains(lower)) return false
-        if (SENSITIVE_EXTENSIONS.containsMatchIn(lower)) return false
-        if (SENSITIVE_NAME_PATTERN.containsMatchIn(lower)) return false
-        return true
-    }
-
     private fun containsSensitiveMaterial(content: String): Boolean =
         SENSITIVE_CONTENT_PATTERNS.any { it.containsMatchIn(content) }
 
     companion object {
+        private fun isAllowedName(name: String): Boolean {
+            val lower = name.lowercase()
+            if (SENSITIVE_EXACT_NAMES.contains(lower)) return false
+            if (SENSITIVE_EXTENSIONS.containsMatchIn(lower)) return false
+            if (SENSITIVE_NAME_PATTERN.containsMatchIn(lower)) return false
+            return true
+        }
+
         const val MAX_FILE_BYTES = 16 * 1024
         const val MAX_OPEN_FILES = 100
         const val MAX_PATH_LENGTH = 512
