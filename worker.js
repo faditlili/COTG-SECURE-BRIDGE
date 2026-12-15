@@ -456,6 +456,11 @@ async function handleDeviceApi(request, env) {
         .bind("invalid command payload", row.id, leaseTokenHash).run();
       return json({ error: "invalid_command_payload" }, 500);
     }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      await env.DB.prepare("UPDATE commands SET status='failed',error_text=?,lease_token_hash=NULL,lease_expires_at=NULL WHERE id=? AND status='leased' AND lease_token_hash=?")
+        .bind("invalid command payload shape", row.id, leaseTokenHash).run();
+      return json({ error: "invalid_command_payload" }, 500);
+    }
     if (!["list_dir", "read_file"].includes(row.kind)) {
       await env.DB.prepare("UPDATE commands SET status='failed',error_text=?,lease_token_hash=NULL,lease_expires_at=NULL WHERE id=? AND status='leased' AND lease_token_hash=?")
         .bind("unsupported command kind", row.id, leaseTokenHash).run();
