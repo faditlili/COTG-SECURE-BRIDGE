@@ -17,4 +17,4 @@ dependencyResolutionManagement {
  }
 }
 rootProject.name = "COTG-Secure-Bridge"
-include(":app")
+include(":app", ":plugin")
