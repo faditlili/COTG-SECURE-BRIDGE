@@ -308,12 +308,16 @@ async function authorize(request, env) {
     }
     const client = await env.OAUTH_PROVIDER.lookupClient(oauthRequest.clientId);
     if (!client) return text("Unknown OAuth client.", 400);
+    if (url.search.length > 8192) return text("Authorization request is too large.", 414);
     const nonce = randomHex(24);
-    await env.OAUTH_KV.put(
-      "cotg:oauth:consent:" + nonce,
-      JSON.stringify({ query: url.search }),
-      { expirationTtl: 300 }
-    );
+    const consentCreatedAt = new Date().toISOString();
+    const consentExpiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+    await env.DB.prepare(
+      "DELETE FROM oauth_consents WHERE expires_at<=? OR used_at IS NOT NULL"
+    ).bind(consentCreatedAt).run();
+    await env.DB.prepare(
+      "INSERT INTO oauth_consents (nonce_hash,auth_query,created_at,expires_at) VALUES (?,?,?,?)"
+    ).bind(await digest(nonce), url.search, consentCreatedAt, consentExpiresAt).run();
     const requestedScopes = oauthRequest.scope.filter((scope) => scope === "bridge:read");
     const body =
       "<p><strong>" + escapeHtml(client.clientName || "MCP client") + "</strong> يطلب ربطاً بجسر CodeOnTheGo.</p>" +
@@ -343,18 +347,15 @@ async function authorize(request, env) {
   const form = parsedForm.value;
   const nonce = form.get("nonce");
   if (typeof nonce !== "string" || !/^[a-f0-9]{48}$/.test(nonce)) return text("Invalid or expired consent request.", 400);
-  const consentKey = "cotg:oauth:consent:" + nonce;
-  const stored = await env.OAUTH_KV.get(consentKey);
-  await env.OAUTH_KV.delete(consentKey);
-  if (!stored) return text("Consent request expired. Restart the connection from ChatGPT.", 400);
-
-  let saved;
-  try {
-    saved = JSON.parse(stored);
-  } catch {
-    return text("Invalid consent request.", 400);
+  const consentNow = new Date().toISOString();
+  const consent = await env.DB.prepare(
+    "UPDATE oauth_consents SET used_at=? WHERE nonce_hash=? AND used_at IS NULL AND expires_at>? RETURNING auth_query"
+  ).bind(consentNow, await digest(nonce), consentNow).first();
+  if (!consent || typeof consent.auth_query !== "string" ||
+    !consent.auth_query.startsWith("?") || consent.auth_query.length > 8192) {
+    return text("Consent request expired or already used. Restart the connection from ChatGPT.", 400);
   }
-  const authUrl = new URL("/authorize" + saved.query, url.origin);
+  const authUrl = new URL("/authorize" + consent.auth_query, url.origin);
   let oauthRequest;
   try {
     oauthRequest = await env.OAUTH_PROVIDER.parseAuthRequest(new Request(authUrl.toString()));

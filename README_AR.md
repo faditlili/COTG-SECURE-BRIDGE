@@ -9,6 +9,7 @@
 - Worker يقدم MCP عبر `/mcp` مع OAuth 2.1 باستخدام حزمة Cloudflare الرسمية `@cloudflare/workers-oauth-provider`.
 - تسجيل عميل ChatGPT عبر CIMD مفعّل، مع PKCE وموارد OAuth discovery.
 - موافقة مالك الجسر مطلوبة لكل تفويض، باستخدام سر مستقل `MCP_OWNER_CODE`.
+- Nonce الموافقة قصير العمر؛ تحفظ D1 بصمته فقط ويُستهلك بتحديث شرطي ذري مرة واحدة.
 - لا يوجد نشر Cloudflare جديد أو إنشاء KV namespace في هذه المرحلة.
 - لم يتوفر في هذه المراجعة إثبات بناء APK/CGP أو اختبار تكامل كامل ChatGPT ↔ Worker ↔ Android.
 
@@ -18,7 +19,7 @@
 - يخزن Worker بصمة SHA-256 للتذكرة فقط؛ لا تُخزن قيمة التذكرة نفسها ولا رمز المالك في D1.
 - يستهلك `POST /pair` التذكرة مرة واحدة بعملية تحديث ذرية، ثم ينشئ هوية ورمز جهاز مستقلين.
 - يستخدم تطبيق Android والإضافة تذكرتين منفصلتين؛ لا يستهلك أحدهما تذكرة الآخر.
-- يتطلب إصدار Worker الجديد تطبيق الترحيلات `migrations/0002_pairing_tickets.sql` و`migrations/0003_command_leases.sql` و`migrations/0004_oauth_attempts.sql` و`migrations/0005_pairing_attempts.sql` على قاعدة اختبار أولاً.
+- يتطلب إصدار Worker الجديد تطبيق الترحيلات `migrations/0002_pairing_tickets.sql` و`migrations/0003_command_leases.sql` و`migrations/0004_oauth_attempts.sql` و`migrations/0005_pairing_attempts.sql` و`migrations/0006_oauth_consents.sql` على قاعدة اختبار أولاً.
 - الترحيلات إضافية؛ الثالث يضيف lease token ووقت انتهاء الحجز، والرابع والخامس يضيفان تحديداً ذرياً لمحاولات رمزي OAuth والاقتران، ويترك الحجوزات القديمة تنتهي وفق مهلة الأمر الأصلية. لم يُطبّقا على D1 الإنتاجية، ولم يُنشر Worker ضمن هذا التغيير.
 - لا تنشر Worker الجديد قبل اختبار الترحيل والكود مع قاعدة D1 اختبارية، ثم اعتماد خطة منفصلة لتطبيق الترحيل على الإنتاج.
 

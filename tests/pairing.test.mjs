@@ -162,3 +162,18 @@ test("poll marks expired queued and leased commands expired without deleting his
   assert.ok(worker.includes("status IN ('queued','leased')"));
   assert.doesNotMatch(worker, /DELETE FROM commands/);
 });
+
+
+test("OAuth consent nonces are stored hashed and consumed atomically exactly once", async () => {
+  const worker = await read("worker.js");
+  const schema = await read("schema.sql");
+  const migration = await read("migrations/0006_oauth_consents.sql");
+  assert.match(worker, /INSERT INTO oauth_consents \\(nonce_hash,auth_query,created_at,expires_at\\)/);
+  assert.match(worker, /digest\\(nonce\\)/);
+  assert.match(worker, /UPDATE oauth_consents SET used_at=\\? WHERE nonce_hash=\\? AND used_at IS NULL AND expires_at>\\? RETURNING auth_query/);
+  assert.doesNotMatch(worker, /OAUTH_KV\\.(?:get|delete)\\(consentKey\\)/);
+  assert.match(schema, /CREATE TABLE oauth_consents/);
+  assert.match(migration, /nonce_hash TEXT PRIMARY KEY/);
+  assert.match(migration, /used_at TEXT/);
+  assert.doesNotMatch(migration, /DROP TABLE|DELETE FROM|ALTER TABLE devices|ALTER TABLE commands/i);
+});

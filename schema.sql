@@ -65,6 +65,17 @@ CREATE TABLE pairing_attempts (
 
 CREATE INDEX idx_pairing_attempts_expiry ON pairing_attempts(window_expires_at);
 
+-- OAuth consent requests are stored by nonce hash and atomically consumed once.
+CREATE TABLE oauth_consents (
+  nonce_hash TEXT PRIMARY KEY,
+  auth_query TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT
+);
+
+CREATE INDEX idx_oauth_consents_expiry ON oauth_consents(expires_at, used_at);
+
 INSERT INTO pairing_state (id, used)
 VALUES (1, 0)
 ON CONFLICT(id) DO NOTHING;
