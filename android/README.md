@@ -8,6 +8,7 @@ The Android project contains two Gradle application modules with separate manife
 - Manual, single-command read-only processing.
 - Device credentials encrypted with Android Keystore and AES-GCM.
 - Supports `list_dir` and `read_file`; file read limit is 16 KiB.
+- Result payloads are capped at 80 KiB before upload.
 - No shell, Git, Gradle execution, writes, or deletes.
 
 ## CodeOnTheGo plugin — `:plugin`
