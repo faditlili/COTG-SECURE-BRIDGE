@@ -107,3 +107,18 @@ test("owner-code rate limiting uses an atomic D1 upsert and hashed IP keys", asy
   assert.match(migration, /CREATE TABLE IF NOT EXISTS oauth_attempts/);
   assert.match(migration, /ip_hash TEXT PRIMARY KEY/);
 });
+
+test("OAuth consent forms are content-type checked and bounded", async () => {
+  const worker = await read("worker.js");
+  assert.match(worker, /async function readFormBody\(request, maxBytes\)/);
+  assert.match(worker, /readFormBody\(request, 8192\)/);
+  assert.match(worker, /application\/x-www-form-urlencoded/);
+  assert.match(worker, /Authorization form is too large/);
+  assert.doesNotMatch(worker, /request\.formData\(\)/);
+});
+
+test("expired pairing tickets are pruned without deleting device or command history", async () => {
+  const worker = await read("worker.js");
+  assert.match(worker, /DELETE FROM pairing_tickets WHERE expires_at<=\?/);
+  assert.doesNotMatch(worker, /DELETE FROM devices|DELETE FROM commands/);
+});
