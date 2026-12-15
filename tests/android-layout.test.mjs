@@ -152,3 +152,30 @@ test("both pairing dialogs explain the minimum pairing-secret length", async () 
   assert.ok(app.includes("32 محرفاً أو أكثر"));
   assert.ok(plugin.includes("32 محرفاً أو أكثر"));
 });
+
+
+test("Android debug builds fail closed and both clients use the build-configured Worker origin", async () => {
+  const appBuild = await readAndroid("app/build.gradle.kts");
+  const pluginBuild = await readAndroid("plugin/build.gradle.kts");
+  const app = await readAndroid("app/src/main/java/com/cotg/securebridge/MainActivity.kt");
+  const plugin = await readAndroid("plugin/src/main/java/com/cotg/securebridge/PluginWorkerBridge.kt");
+
+  for (const build of [appBuild, pluginBuild]) {
+    assert.match(build, /buildConfig = true/);
+    assert.match(build, /COTG_DEBUG_WORKER_ORIGIN/);
+    assert.match(build, /COTG_RELEASE_WORKER_ORIGIN/);
+    assert.match(build, /https:\/\/cotg-secure-bridge-test\.invalid/);
+    assert.match(build, /require\(debugWorkerOrigin != productionWorkerOrigin\)/);
+  }
+  assert.match(app, /BuildConfig\.WORKER_ORIGIN/);
+  assert.match(plugin, /BuildConfig\.WORKER_ORIGIN/);
+  assert.doesNotMatch(app, /cotg-secure-bridge\.cotg-secure-bridge\.workers\.dev/);
+  assert.doesNotMatch(plugin, /cotg-secure-bridge\.cotg-secure-bridge\.workers\.dev/);
+});
+
+test("both Android clients enforce the documented minimum pairing-code length", async () => {
+  const app = await readAndroid("app/src/main/java/com/cotg/securebridge/MainActivity.kt");
+  const plugin = await readAndroid("plugin/src/main/java/com/cotg/securebridge/PluginWorkerBridge.kt");
+  assert.match(app, /code\.length < 32/);
+  assert.match(plugin, /pairingCode\.length < 32/);
+});
