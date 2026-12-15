@@ -16,6 +16,6 @@ binding = "OAUTH_KV"
 id = "00000000000000000000000000000000"
 
 # Secrets configured out-of-band only:
-# PAIRING_CODE (existing device pairing secret)
+# PAIRING_CODE (high-entropy device pairing secret; keep it separate from MCP_OWNER_CODE)
 # MCP_OWNER_CODE (new, independent high-entropy owner authorization secret)
 # Never put secret values in this file or in Git.
