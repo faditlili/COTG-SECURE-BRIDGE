@@ -17,7 +17,7 @@ fun requireHttpsOrigin(value: String): String {
 
 val productionWorkerOrigin = "https://cotg-secure-bridge.cotg-secure-bridge.workers.dev"
 val debugWorkerOrigin = requireHttpsOrigin(
-    providers.gradleProperty("COTG_DEBUG_WORKER_ORIGIN").orElse("https://cotg-secure-bridge-test.invalid").get()
+    providers.gradleProperty("COTG_DEBUG_WORKER_ORIGIN").orElse("https://cotg-secure-bridge-staging.cotg-secure-bridge.workers.dev").get()
 )
 val releaseWorkerOrigin = requireHttpsOrigin(
     providers.gradleProperty("COTG_RELEASE_WORKER_ORIGIN").orElse("https://cotg-secure-bridge-test.invalid").get()
