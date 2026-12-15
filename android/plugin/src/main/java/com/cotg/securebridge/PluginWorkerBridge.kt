@@ -105,6 +105,7 @@ internal class PluginWorkerBridge(
                             .put("device_name", deviceName),
                         null
                     )
+                    if (!running.get()) return@execute
                     if (!ticketResponse.optBoolean("ok")) {
                         val error = ticketResponse.optString("error", "ticket_issue_failed")
                         showMessage("تعذر إصدار تذكرة الاقتران: $error")
@@ -121,6 +122,7 @@ internal class PluginWorkerBridge(
                         JSONObject().put("pairing_ticket", ticket),
                         null
                     )
+                    if (!running.get()) return@execute
                     if (!response.optBoolean("ok")) {
                         val error = response.optString("error", "pairing_failed")
                         showMessage("فشل الاقتران: $error")
@@ -152,6 +154,7 @@ internal class PluginWorkerBridge(
             logger.warn("Worker returned an invalid command lease; command was not executed.")
             return
         }
+        if (!running.get()) return
         val heartbeat = Executors.newSingleThreadScheduledExecutor { task ->
             Thread(task, "cotg-bridge-heartbeat").apply { isDaemon = true }
         }
