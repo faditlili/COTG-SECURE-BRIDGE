@@ -119,6 +119,14 @@ test("standalone app renders the RTL dark dashboard and keeps all four actions w
   assert.ok(app.includes("حدود الأمان مفعّلة"));
 });
 
+test("standalone app applies system-bar insets for Android 15 and 16 edge-to-edge", async () => {
+  const app = await readAndroid("app/src/main/java/com/cotg/securebridge/MainActivity.kt");
+  assert.ok(app.includes("setOnApplyWindowInsetsListener"));
+  assert.ok(app.includes("insets.systemWindowInsetTop"));
+  assert.ok(app.includes("insets.systemWindowInsetBottom"));
+  assert.ok(app.includes("scroll.requestApplyInsets()"));
+});
+
 test("standalone app uses a dark native theme to match its dashboard and dialogs", async () => {
   const manifest = await readAndroid("app/src/main/AndroidManifest.xml");
   assert.ok(manifest.includes("@android:style/Theme.Material.NoActionBar"));
