@@ -150,7 +150,7 @@ test("MCP and OAuth reject media types with invalid suffixes while allowing para
 
 test("pairing endpoint requires a high-entropy secret of at least 32 characters", async () => {
   const worker = await read("worker.js");
-  assert.match(worker, /typeof env\\.PAIRING_CODE !== "string" \\|\\| env\\.PAIRING_CODE\\.length < 32/);
+  assert.ok(worker.includes('typeof env.PAIRING_CODE !== "string" || env.PAIRING_CODE.length < 32'));
 });
 
 test("poll marks expired queued and leased commands expired without deleting history", async () => {
