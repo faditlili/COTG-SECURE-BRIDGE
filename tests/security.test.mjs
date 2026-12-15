@@ -87,7 +87,7 @@ test("isSensitiveFileName is conservative and case-insensitive", () => {
 });
 
 test("escapeHtml encodes all HTML-sensitive characters", () => {
-  assert.equal(escapeHtml("<script a=\\"b\\">&'"), "&lt;script a=&quot;b&quot;&gt;&amp;&#39;");
+  assert.equal(escapeHtml(`<script a="b">&'`), "&lt;script a=&quot;b&quot;&gt;&amp;&#39;");
 });
 
 test("constantTimeEqual compares equal and unequal values safely", async () => {
