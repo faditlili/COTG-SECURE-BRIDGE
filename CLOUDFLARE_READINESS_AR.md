@@ -1,25 +1,39 @@
 # جاهزية Cloudflare — COTG Secure Bridge
 
-## المعمارية المطلوبة حالياً
+آخر مراجعة: 15 ديسمبر 2026
+
+## الإعداد المطلوب في المصدر
+
 - Worker: `cotg-secure-bridge`
-- D1 binding: `DB`
-- Worker secrets: `PAIRING_CODE` و`MCP_OWNER_CODE`
-- KV: غير مطلوب؛ رموز موافقة OAuth المؤقتة تحفظ في D1 وتُستهلك بتحديث ذري.
+- D1 binding: `DB` إلى `cotg-command-queue`
+- KV binding: `OAUTH_KV` إلزامي لمكتبة `@cloudflare/workers-oauth-provider@1.4.2`
+- Worker secrets: `PAIRING_CODE` و`MCP_OWNER_CODE`، منفصلان، وكل منهما 32 محرفاً على الأقل.
+- Compatibility flag: `global_fetch_strictly_public` مطلوب عند تفعيل CIMD.
 
-## الحالة المرصودة في حساب Cloudflare وقت المراجعة
-- Worker المنشور يملك D1 binding وPAIRING_CODE فقط.
-- MCP_OWNER_CODE غير ظاهر ضمن أسماء الأسرار.
-- قاعدة D1 الحالية تحتوي الجداول القديمة: devices وcommands وpairing_state، ولا تحتوي الترحيلات 0002–0006.
-- لذلك OAuth غير جاهز، والكود الحالي لا يجوز نشره على قاعدة الإنتاج قبل ترحيلها.
+## الحالة الحية التي تم رصدها
 
-## خطوات الإعداد الآمن
-1. أنشئ قاعدة D1 اختبارية منفصلة عن `cotg-command-queue`.
-2. اربط Worker اختبارياً بـ D1 الاختبارية عبر binding اسمه `DB`.
-3. نفّذ الترحيلات بالترتيب: 0002, 0003, 0004, 0005, 0006.
-4. تحقق من وجود pairing_tickets وoauth_attempts وpairing_attempts وoauth_consents، ومن وجود lease_token_hash وlease_expires_at في commands.
-5. أضف `MCP_OWNER_CODE` كـ secret منفصل عن `PAIRING_CODE`، بطول لا يقل عن 32 محرفاً. أدخل القيمة مباشرة في واجهة Cloudflare الآمنة أو مطالبة CLI التفاعلية فقط.
-6. اختبر health/discovery وpairing وOAuth وMCP على بيئة الاختبار.
-7. لا تنتقل إلى الإنتاج إلا بعد مراجعة مستقلة للنسخ الاحتياطي وخطة الترحيل والتراجع.
+- Worker المنشور: `cotg-secure-bridge`، وآخر نسخة مرصودة أقدم من مصدر GitHub `main` ولا تتضمن مسارات OAuth/MCP الحالية.
+- Bindings المرصودة: D1 باسم `DB` فقط؛ لا يوجد KV namespace في الحساب وقت الفحص.
+- الأسرار المرصودة: `PAIRING_CODE` موجود؛ `MCP_OWNER_CODE` غير موجود. لم تُقرأ قيم الأسرار.
+- إعداد Worker الحي لا يعرض `global_fetch_strictly_public` رغم وجوده في `wrangler.toml`.
+- قاعدة D1 الإنتاجية: migrations `0002` إلى `0006` سبق تطبيقها والتحقق من الجداول والأعمدة. لا تعِد تشغيلها على الإنتاج.
+- لا يوجد إثبات في هذه المراجعة أن endpoint `/health` أو تدفق OAuth الحي يعمل؛ لم يتم الادعاء بذلك.
+
+## ما يمنع النشر حالياً
+
+1. لا يوجد KV namespace مربوط باسم `OAUTH_KV`.
+2. `MCP_OWNER_CODE` غير مضبوط.
+3. Worker المنشور أقدم من مصدر `main`.
+4. إعداد التوافق الحي لا يطابق ملف المصدر.
+
+## خطة الاستكمال الآمنة
+
+1. إنشاء KV namespace مخصص لـ OAuth بعد موافقة مستقلة، ثم ربطه باسم `OAUTH_KV` بمعرفه الحقيقي في إعداد المصدر.
+2. إعداد `MCP_OWNER_CODE` كسر Cloudflare منفصل عن `PAIRING_CODE`، دون مشاركة القيم في Git أو المحادثة.
+3. اختبار Worker على بيئة اختبار مستقلة مع D1 اختبارية وKV اختبارية، بما يشمل discovery وCIMD وPKCE وإصدار/تجديد/إبطال الرموز.
+4. التحقق من إعدادات compatibility الحية.
+5. مراجعة النسخ الاحتياطي وخطة التراجع قبل أي نشر إنتاجي.
 
 ## حدود هذه الجولة
-لم تُنشأ قاعدة D1، ولم تُطبق أي ترحيلات، ولم تُنشأ أو تُغيّر أسرار، ولم يُنشر Worker. هذه الوثيقة تميز متطلبات المصدر عن تغييرات الحساب الحية.
+
+لم يتم إنشاء KV، ولم تتغير أسرار Cloudflare أو إعدادات Worker الحية، ولم يتم نشر Worker. لا تُعدّل D1 الإنتاجية مرة أخرى دون مراجعة مستقلة؛ migrations `0002`–`0006` مطبقة بالفعل.
