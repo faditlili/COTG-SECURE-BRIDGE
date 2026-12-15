@@ -104,3 +104,16 @@ test("clients cap command result payloads and stop plugin heartbeats on deactiva
   assert.ok(plugin.includes("size <= 80 * 1024"));
   assert.ok(plugin.includes("activeHeartbeat?.shutdownNow()"));
 });
+
+test("standalone app renders the RTL dark dashboard and keeps all four actions wired", async () => {
+  const app = await readAndroid("app/src/main/java/com/cotg/securebridge/MainActivity.kt");
+  assert.ok(app.includes('text = "مساحة الربط الآمن"'));
+  assert.ok(app.includes("View.LAYOUT_DIRECTION_RTL"));
+  assert.ok(app.includes("ScrollView(this)"));
+  assert.ok(app.includes('actionCard(\n   "01", "اختيار مجلد المشروع"'));
+  assert.ok(app.includes('actionCard(\n   "02", "ربط هذا الجهاز"'));
+  assert.ok(app.includes('actionCard(\n   "03", "فحص اتصال الخدمة"'));
+  assert.ok(app.includes('actionCard(\n   "04", "معالجة طلب واحد"'));
+  assert.ok(app.includes("setOnClickListener { onClick() }"));
+  assert.ok(app.includes("حدود الأمان مفعّلة"));
+});
