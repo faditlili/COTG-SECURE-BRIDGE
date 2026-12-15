@@ -66,3 +66,31 @@ test("device and MCP endpoints answer CORS preflight requests", async () => {
   assert.match(worker, /async function handleMcp\(request, env, authProps\) \{\s*if \(request\.method === "OPTIONS"\)/);
   assert.match(worker, /async function handleDeviceApi\(request, env\) \{\s*if \(request\.method === "OPTIONS"\)/);
 });
+
+test("command leases are attempt-scoped, renewable, and required for completion", async () => {
+  const worker = await read("worker.js");
+  const schema = await read("schema.sql");
+  const migration = await read("migrations/0003_command_leases.sql");
+  const app = await read("android/app/src/main/java/com/cotg/securebridge/MainActivity.kt");
+  const plugin = await read("android/plugin/src/main/java/com/cotg/securebridge/PluginWorkerBridge.kt");
+
+  assert.match(worker, /lease_token_hash/);
+  assert.match(worker, /lease_expires_at<=\?/);
+  assert.match(worker, /url\.pathname === "\/heartbeat"/);
+  assert.match(worker, /lease_token_hash=\?/);
+  assert.match(worker, /lease_expires_at=MIN\(expires_at,\?\)/);
+  assert.match(worker, /lease_token: leaseToken/);
+  assert.match(schema, /lease_token_hash TEXT/);
+  assert.match(schema, /lease_expires_at TEXT/);
+  assert.match(migration, /ALTER TABLE commands ADD COLUMN lease_token_hash TEXT/);
+  assert.match(migration, /ALTER TABLE commands ADD COLUMN lease_expires_at TEXT/);
+  assert.match(app, /"\/heartbeat"/);
+  assert.match(app, /"lease_token",leaseToken/);
+  assert.match(plugin, /"\/heartbeat"/);
+  assert.match(plugin, /"lease_token", leaseToken/);
+});
+
+test("lease migration does not delete command history", async () => {
+  const migration = await read("migrations/0003_command_leases.sql");
+  assert.doesNotMatch(migration, /DROP TABLE|DELETE FROM|TRUNCATE/i);
+});
