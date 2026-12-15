@@ -187,7 +187,8 @@ test("OAuth readiness requires the provider OAUTH_KV binding and independent own
   assert.ok(worker.includes("!env.OAUTH_KV"));
   assert.ok(config.includes('binding = "OAUTH_KV"'));
   assert.ok(config.includes('binding = "DB"'));
-  assert.ok(config.includes("REPLACE_WITH_REAL_OAUTH_KV_NAMESPACE_ID"));
+  assert.match(config, /^id\\s*=\\s*"[a-f0-9]{32}"$/m);
+  assert.doesNotMatch(config, /REPLACE_WITH_REAL_OAUTH_KV_NAMESPACE_ID/);
 });
 
 test("MCP advertises and enforces bridge:read using the verified OAuth auth context", async () => {
