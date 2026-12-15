@@ -121,6 +121,7 @@ class MainActivity : Activity() {
    },30,30,TimeUnit.SECONDS)
    try {
     val result=executeReadCommand(cmd)
+    require(result.toString().toByteArray(Charsets.UTF_8).size<=80*1024) { "result_too_large" }
     val ack=request("POST","/result",JSONObject().put("command_id",id).put("lease_token",leaseToken).put("status","done").put("result",result),headers)
     require(ack.optBoolean("ok")) { ack.optString("error","result_ack_failed") }
     showMessage("اكتمل الطلب رقم "+id)
