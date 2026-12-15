@@ -17,5 +17,13 @@
         <meta-data android:name="plugin.permissions" android:value="filesystem.read,network.access" />
         <meta-data android:name="plugin.icon_day" android:value="assets/icon_day.png" />
         <meta-data android:name="plugin.icon_night" android:value="assets/icon_night.png" />
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
