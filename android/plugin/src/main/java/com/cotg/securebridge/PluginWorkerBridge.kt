@@ -36,6 +36,7 @@ internal class PluginWorkerBridge(
     private val running = AtomicBoolean(false)
     private val busy = AtomicBoolean(false)
     @Volatile private var executor: ScheduledExecutorService? = null
+    @Volatile private var activeHeartbeat: ScheduledExecutorService? = null
 
     fun showPairingDialog(dialogContext: Context) {
         val input = EditText(dialogContext).apply {
@@ -79,6 +80,8 @@ internal class PluginWorkerBridge(
 
     fun stop() {
         running.set(false)
+        activeHeartbeat?.shutdownNow()
+        activeHeartbeat = null
         executor?.shutdownNow()
         executor = null
         logger.info("Outbound bridge polling stopped.")
@@ -152,18 +155,21 @@ internal class PluginWorkerBridge(
         val heartbeat = Executors.newSingleThreadScheduledExecutor { task ->
             Thread(task, "cotg-bridge-heartbeat").apply { isDaemon = true }
         }
+        activeHeartbeat = heartbeat
         heartbeat.scheduleAtFixedRate({
-            try {
-                request(
-                    "POST",
-                    "/heartbeat",
-                    JSONObject()
-                        .put("command_id", commandId)
-                        .put("lease_token", leaseToken),
-                    auth
-                )
-            } catch (_: Exception) {
-                logger.warn("Command lease heartbeat failed.")
+            if (running.get()) {
+                try {
+                    request(
+                        "POST",
+                        "/heartbeat",
+                        JSONObject()
+                            .put("command_id", commandId)
+                            .put("lease_token", leaseToken),
+                        auth
+                    )
+                } catch (_: Exception) {
+                    logger.warn("Command lease heartbeat failed.")
+                }
             }
         }, 30, 30, TimeUnit.SECONDS)
         val result = try {
@@ -171,20 +177,24 @@ internal class PluginWorkerBridge(
                 require(value.toString().toByteArray(Charsets.UTF_8).size <= 80 * 1024) { "result_too_large" }
             }
         } catch (error: Exception) {
-            request(
-                "POST",
-                "/result",
-                JSONObject()
-                    .put("command_id", commandId)
-                    .put("lease_token", leaseToken)
-                    .put("status", "failed")
-                    .put("error", (error.message ?: "read_failed").take(500)),
-                auth
-            )
+            if (running.get()) {
+                request(
+                    "POST",
+                    "/result",
+                    JSONObject()
+                        .put("command_id", commandId)
+                        .put("lease_token", leaseToken)
+                        .put("status", "failed")
+                        .put("error", (error.message ?: "read_failed").take(500)),
+                    auth
+                )
+            }
             return
         } finally {
             heartbeat.shutdownNow()
+            if (activeHeartbeat === heartbeat) activeHeartbeat = null
         }
+        if (!running.get()) return
         val ack = request(
             "POST",
             "/result",
