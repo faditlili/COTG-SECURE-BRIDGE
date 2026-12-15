@@ -6,6 +6,7 @@ The Android project contains two Gradle application modules with separate manife
 
 - Launcher Activity and SAF-selected project tree.
 - Manual, single-command read-only processing.
+- Arabic RTL dark dashboard with device-state summary and four wired actions.
 - Device credentials encrypted with Android Keystore and AES-GCM.
 - Supports `list_dir` and `read_file`; file read limit is 16 KiB.
 - Result payloads are capped at 80 KiB before upload.
