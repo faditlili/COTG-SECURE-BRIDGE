@@ -57,6 +57,45 @@ async function readJsonBody(request, maxBytes) {
   }
 }
 
+async function readFormBody(request, maxBytes) {
+  const contentType = request.headers.get("Content-Type") || "";
+  if (!contentType.toLowerCase().startsWith("application/x-www-form-urlencoded")) {
+    return { ok: false, unsupported: true, tooLarge: false };
+  }
+  const declaredLength = request.headers.get("Content-Length");
+  if (/^\\d+$/.test(declaredLength || "") && Number(declaredLength) > maxBytes) {
+    return { ok: false, unsupported: false, tooLarge: true };
+  }
+  const reader = request.body?.getReader();
+  if (!reader) return { ok: false, unsupported: false, tooLarge: false };
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return { ok: false, unsupported: false, tooLarge: true };
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return { ok: true, value: new URLSearchParams(decoded) };
+  } catch {
+    return { ok: false, unsupported: false, tooLarge: false };
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 async function digest(value) {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -230,7 +269,7 @@ async function handleMcp(request, env, authProps) {
       ).bind(args.device_id).first();
       if (!device) return mcpError(id, -32001, "Paired active device not found");
       await env.DB.prepare(
-        "UPDATE commands SET status='expired' WHERE id=? AND device_id=? AND expires_at<=? AND status IN ('queued','leased')"
+        "UPDATE commands SET status='expired',lease_token_hash=NULL,lease_expires_at=NULL WHERE id=? AND device_id=? AND expires_at<=? AND status IN ('queued','leased')"
       ).bind(args.command_id, args.device_id, now).run();
       const row = await env.DB.prepare(
         "SELECT c.id,c.status,c.result_json,c.error_text,c.created_at,c.completed_at FROM commands c WHERE c.id=? AND c.device_id=?"
@@ -291,8 +330,16 @@ async function authorize(request, env) {
   if (request.method !== "POST") return text("Method not allowed.", 405);
   const origin = request.headers.get("Origin");
   if (origin !== ORIGIN) return text("Cross-origin authorization is not allowed.", 403);
-  const form = await request.formData().catch(() => null);
-  const nonce = form?.get("nonce");
+  const parsedForm = await readFormBody(request, 8192);
+  if (!parsedForm.ok) {
+    return text(
+      parsedForm.tooLarge ? "Authorization form is too large." :
+        parsedForm.unsupported ? "Unsupported authorization form encoding." : "Invalid authorization form.",
+      parsedForm.tooLarge ? 413 : parsedForm.unsupported ? 415 : 400
+    );
+  }
+  const form = parsedForm.value;
+  const nonce = form.get("nonce");
   if (typeof nonce !== "string" || !/^[a-f0-9]{48}$/.test(nonce)) return text("Invalid or expired consent request.", 400);
   const consentKey = "cotg:oauth:consent:" + nonce;
   const stored = await env.OAUTH_KV.get(consentKey);
@@ -404,6 +451,7 @@ async function handleDeviceApi(request, env) {
     const now = new Date();
     const createdAt = now.toISOString();
     const expiresAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
+    await env.DB.prepare("DELETE FROM pairing_tickets WHERE expires_at<=?").bind(createdAt).run();
     await env.DB.prepare(
       "INSERT INTO pairing_tickets (token_hash,device_name,created_at,expires_at) VALUES (?,?,?,?)"
     ).bind(await digest(ticket), deviceName, createdAt, expiresAt).run();
