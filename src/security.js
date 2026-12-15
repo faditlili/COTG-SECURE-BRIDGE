@@ -74,3 +74,14 @@ export async function constantTimeEqual(left, right) {
   }
   return difference === 0;
 }
+
+/**
+ * OAuthProvider advertises requiredScopes but leaves enforcement to the resource handler.
+ * Accept only the verified scope array supplied by the provider's auth context.
+ */
+export function hasRequiredScopes(auth, requiredScopes) {
+  if (!auth || !Array.isArray(auth.scope) || !Array.isArray(requiredScopes)) return false;
+  return requiredScopes.every((scope) =>
+    typeof scope === "string" && scope.length > 0 && auth.scope.includes(scope)
+  );
+}
