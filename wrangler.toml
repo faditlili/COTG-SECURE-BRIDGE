@@ -2,7 +2,7 @@ name = "cotg-secure-bridge"
 main = "worker.js"
 workers_dev = true
 compatibility_date = "2026-12-14"
-compatibility_flags = ["global_fetch_strictly_public"
+compatibility_flags = ["global_fetch_strictly_public"]
 
 [observability]
 enabled = true
