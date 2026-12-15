@@ -65,8 +65,8 @@ test("all Android readers reject colon and control characters in path segments",
 
   assert.ok(app.includes("name.contains(':') || name.any { it.code < 0x20 || it.code == 0x7f }"));
   assert.ok(pluginReader.includes("name.contains(':') || name.any { it.code < 0x20 || it.code == 0x7f }"));
-  assert.ok(pluginBridge.includes("!directory.contains(':')"));
-  assert.ok(pluginBridge.includes("directory.none { it.code < 0x20 || it.code == 0x7f }"));
+  assert.ok(pluginReader.includes("fun validateDirectoryPath(relativePath: String)"));
+  assert.ok(pluginBridge.includes("service.validateDirectoryPath(directory)"));
 });
 
 test("standalone client bounds Worker response reads", async () => {
