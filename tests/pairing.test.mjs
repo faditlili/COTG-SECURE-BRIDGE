@@ -60,3 +60,9 @@ test("Content-Length guard parses decimal byte counts", async () => {
   assert.ok(worker.includes('if (/^\\d+$/.test(declaredLength || "")'));
   assert.ok(worker.includes("Number(declaredLength) > maxBytes"));
 });
+
+test("device and MCP endpoints answer CORS preflight requests", async () => {
+  const worker = await read("worker.js");
+  assert.match(worker, /async function handleMcp\(request, env, authProps\) \{\s*if \(request\.method === "OPTIONS"\)/);
+  assert.match(worker, /async function handleDeviceApi\(request, env\) \{\s*if \(request\.method === "OPTIONS"\)/);
+});
