@@ -56,6 +56,15 @@ CREATE TABLE oauth_attempts (
 
 CREATE INDEX idx_oauth_attempts_expiry ON oauth_attempts(window_expires_at);
 
+CREATE TABLE pairing_attempts (
+  ip_hash TEXT PRIMARY KEY,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  window_expires_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_pairing_attempts_expiry ON pairing_attempts(window_expires_at);
+
 INSERT INTO pairing_state (id, used)
 VALUES (1, 0)
 ON CONFLICT(id) DO NOTHING;
