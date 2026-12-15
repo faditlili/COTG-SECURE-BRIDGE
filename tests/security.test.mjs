@@ -1,6 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { constantTimeEqual, escapeHtml, isSensitiveFileName, safeRelativePath } from "../src/security.js";
+import { constantTimeEqual, escapeHtml, hasRequiredScopes, isSensitiveFileName, safeRelativePath } from "../src/security.js";
+
+test("hasRequiredScopes accepts the exact granted bridge read scope", () => {
+  assert.equal(hasRequiredScopes({ scope: ["bridge:read"] }, ["bridge:read"]), true);
+});
+
+test("hasRequiredScopes rejects missing, partial, malformed, and non-array scopes", () => {
+  assert.equal(hasRequiredScopes({ scope: [] }, ["bridge:read"]), false);
+  assert.equal(hasRequiredScopes({ scope: ["bridge:write"] }, ["bridge:read"]), false);
+  assert.equal(hasRequiredScopes({ scope: ["bridge:readwrite"] }, ["bridge:read"]), false);
+  assert.equal(hasRequiredScopes({ scope: "bridge:read" }, ["bridge:read"]), false);
+  assert.equal(hasRequiredScopes(null, ["bridge:read"]), false);
+  assert.equal(hasRequiredScopes({ scope: ["bridge:read"] }, []), true);
+});
 
 test("safeRelativePath accepts ordinary project-relative paths", () => {
   assert.equal(safeRelativePath("app/src/MainActivity.kt"), true);
@@ -26,7 +39,7 @@ test("safeRelativePath rejects traversal, absolute, hidden, reserved, and malfor
     "folder\\file.txt",
     " /README.md",
     "folder/ /file.txt",
-    "bad\0name",
+    "bad\\0name",
     "a".repeat(513),
   ]) {
     assert.equal(safeRelativePath(value), false, JSON.stringify(value));
@@ -38,9 +51,9 @@ test("safeRelativePath rejects drive-like, URI-like, and control-character paths
     "C:/private/file.txt",
     "folder:name.txt",
     "content://provider/document/1",
-    "folder/line\nbreak.txt",
-    "folder/tab\tname.txt",
-    "folder/delete\u007fname.txt",
+    "folder/line\\nbreak.txt",
+    "folder/tab\\tname.txt",
+    "folder/delete\\u007fname.txt",
   ]) {
     assert.equal(safeRelativePath(value), false, JSON.stringify(value));
   }
