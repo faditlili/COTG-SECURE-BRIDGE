@@ -31,6 +31,19 @@ test("safeRelativePath rejects traversal, absolute, hidden, reserved, and malfor
   }
 });
 
+test("safeRelativePath rejects drive-like, URI-like, and control-character paths", () => {
+  for (const value of [
+    "C:/private/file.txt",
+    "folder:name.txt",
+    "content://provider/document/1",
+    "folder/line\nbreak.txt",
+    "folder/tab\tname.txt",
+    "folder/delete\u007fname.txt",
+  ]) {
+    assert.equal(safeRelativePath(value), false, JSON.stringify(value));
+  }
+});
+
 test("sensitive credential files and key material are rejected", () => {
   for (const value of [
     "release.keystore",
@@ -74,7 +87,7 @@ test("isSensitiveFileName is conservative and case-insensitive", () => {
 });
 
 test("escapeHtml encodes all HTML-sensitive characters", () => {
-  assert.equal(escapeHtml("<script a=\"b\">&'"), "&lt;script a=&quot;b&quot;&gt;&amp;&#39;");
+  assert.equal(escapeHtml("<script a=\\"b\\">&'"), "&lt;script a=&quot;b&quot;&gt;&amp;&#39;");
 });
 
 test("constantTimeEqual compares equal and unequal values safely", async () => {

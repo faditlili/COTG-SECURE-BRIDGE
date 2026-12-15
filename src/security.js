@@ -28,10 +28,18 @@ export function isSensitiveFileName(value) {
 export function safeRelativePath(value, allowRoot = false) {
   if (typeof value !== "string" || value.length > 512) return false;
   if (value === "") return allowRoot;
-  if (value.startsWith("/") || value.includes("\\") || value.includes("\0")) return false;
+  // Keep the Worker and Android path policies aligned. Colons can introduce
+  // drive/URI-like paths, while control characters can confuse logs/providers.
+  if (
+    value.startsWith("/") ||
+    value.includes("\\") ||
+    value.includes("\0") ||
+    value.includes(":") ||
+    /[\u0001-\u001f\u007f]/.test(value)
+  ) return false;
 
   const parts = value.split("/");
-  return parts.every((part, index) => {
+  return parts.every((part) => {
     if (!part || part === "." || part === ".." || part.startsWith(".")) return false;
     if (RESERVED_SEGMENTS.has(part.toLowerCase())) return false;
     if (isSensitiveFileName(part)) return false;
