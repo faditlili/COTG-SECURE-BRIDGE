@@ -126,9 +126,12 @@ class ProjectReadService(
         private val SENSITIVE_NAME_PATTERN =
             Regex("(?:^|[._-])(?:secret|secrets|credential|credentials|private[-_]?key|api[-_]?key|access[-_]?token|refresh[-_]?token|service[-_]?account)(?:[._-]|$)", RegexOption.IGNORE_CASE)
         private val SENSITIVE_CONTENT_PATTERNS = listOf(
-            Regex("-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
+            Regex("-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----"),
             Regex("(?i)-----BEGIN PGP PRIVATE KEY BLOCK-----"),
             Regex("(?i)AKIA[0-9A-Z]{16}"),
+            Regex("\\bgh[pousr]_[A-Za-z0-9_]{20,}\\b"),
+            Regex("\\bAIza[0-9A-Za-z_-]{35}\\b"),
+            Regex("\\bxox[baprs]-[A-Za-z0-9-]{10,}\\b"),
             Regex("(?i)(?:api[_-]?key|client[_-]?secret|access[_-]?token)\\s*[:=]\\s*['\"]?[^\\s'\"]{12,}")
         )
     }
