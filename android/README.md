@@ -1,60 +1,43 @@
 # Android build layout
 
-This Android project produces two separate artifacts from isolated application modules.
+The Android project contains two Gradle application modules with separate manifests and responsibilities.
 
-## Standalone Android application
+## Standalone Android application — `:app`
 
-Module: `:app`
+- Launcher Activity and SAF-selected project tree.
+- Manual, single-command read-only processing.
+- Device credentials encrypted with Android Keystore and AES-GCM.
+- Supports `list_dir` and `read_file`; file read limit is 16 KiB.
+- No shell, Git, Gradle execution, writes, or deletes.
 
-- Own manifest contains the launcher activity.
-- Does not include CodeOnTheGo plugin metadata or plugin API classes.
-- Uses the user-selected Storage Access Framework folder and remains read-only.
+## CodeOnTheGo plugin — `:plugin`
 
-Build:
+- CodeOnTheGo `UIExtension` entry point and lifecycle listener.
+- Reads only files already open in the IDE editor through `IdeEditorService`.
+- Own device identity and encrypted credential store.
+- Outbound HTTPS polling while the plugin is active; polling stops on deactivation.
+- Directory listing is synthesized from open editor files, not a filesystem traversal.
+- No shell, Git, Gradle execution, writes, or deletes.
 
-```sh
-bash ./gradlew :app:assembleDebug
-```
+## Build tasks
 
-Output:
+The repository tree currently does not contain `gradlew`, `gradlew.bat`, or `gradle/wrapper/gradle-wrapper.jar`. Therefore, commands such as `bash ./gradlew` are not available from this checkout.
 
-`app/build/outputs/apk/debug/app-debug.apk`
+Run these tasks through the Gradle task runner/build interface provided by CodeOnTheGo:
 
-## CodeOnTheGo plugin
+- `:app:assembleDebug`
+- `:plugin:assemblePluginDebug`
 
-Module: `:plugin`
+Do not assume an output path or CGP filename until the IDE build output confirms it.
 
-- Own manifest contains CodeOnTheGo plugin metadata.
-- Does not declare a launcher activity.
-- Contains the IDE extension, editor-only read service, and plugin-owned device credential store.
-- Reuses the plugin icons from `:app` assets without copying binary files.
+## Compatibility
 
-Build:
+Current build files specify Android Gradle Plugin `9.3.1`, Kotlin Gradle Plugin `2.3.21`, and CodeOnTheGo plugin API `com.itsaky.androidide:plugin-api:1.0.0`. The plugin manifest declares minimum IDE version `26.48`. Keep the current package coordinates for CodeOnTheGo 26.50; do not migrate to the next package namespace without validating the installed IDE API.
 
-```sh
-bash ./gradlew :plugin:assemblePluginDebug
-```
+Both modules currently declare the same `applicationId`. Verify how the IDE packages and installs CGP artifacts before attempting to install both outputs as ordinary Android applications at the same time.
 
-Output:
+## Verification
 
-`plugin/build/plugin/COTG-SECURE-BRIDGE-debug.cgp`
+A source review or a successful task listing does not prove a build. Run both tasks on the target CodeOnTheGo 26.50 installation, inspect the resulting APK/CGP manifests, install each artifact using its intended mechanism, and test pairing/read operations against a separate test Worker and D1 database.
 
-## Expected separation checks
-
-Inspect the standalone APK:
-
-```sh
-aapt dump xmltree app/build/outputs/apk/debug/app-debug.apk AndroidManifest.xml
-```
-
-It should contain `.MainActivity` with MAIN/LAUNCHER and must not contain `plugin.main_class` or other `plugin.*` metadata.
-
-Inspect the CGP archive's embedded APK manifest:
-
-```sh
-aapt dump xmltree plugin/build/plugin/COTG-SECURE-BRIDGE-debug.cgp AndroidManifest.xml
-```
-
-It should contain `plugin.main_class` and the other plugin metadata, and must not contain a MAIN/LAUNCHER activity.
-
-Both modules retain the read-only boundary. No write, delete, shell execution, or live-trading functionality is introduced.
+Do not apply the D1 migration or deploy the production Worker during these checks.
