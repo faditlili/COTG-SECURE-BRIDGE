@@ -1,5 +1,11 @@
 package com.cotg.securebridge
 
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.widget.ScrollView
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -36,14 +42,236 @@ class MainActivity : Activity() {
 
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
-  val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28,36,28,24) }
-  status = TextView(this).apply { textSize = 16f; text = stateText() }; layout.addView(status)
-  layout.addView(Button(this).apply { text = "1. اختيار مجلد المشروع"; setOnClickListener { chooseFolder() } })
-  layout.addView(Button(this).apply { text = "2. ربط الجهاز"; setOnClickListener { askPairingCode() } })
-  layout.addView(Button(this).apply { text = "3. فحص اتصال Worker"; setOnClickListener { background { val r=request("GET","/health",null,null); showMessage(r.toString()) } } })
-  layout.addView(Button(this).apply { text = "4. معالجة طلب واحد"; setOnClickListener { processOne() } })
-  setContentView(layout)
+  window.statusBarColor = Color.rgb(10, 17, 31)
+  window.navigationBarColor = Color.rgb(10, 17, 31)
+  window.decorView.systemUiVisibility = 0
+
+  val page = LinearLayout(this).apply {
+   orientation = LinearLayout.VERTICAL
+   setPadding(dp(20), dp(22), dp(20), dp(24))
+   setBackgroundColor(Color.rgb(10, 17, 31))
+   layoutDirection = View.LAYOUT_DIRECTION_RTL
+  }
+  val scroll = ScrollView(this).apply {
+   isFillViewport = true
+   clipToPadding = false
+   setPadding(0, 0, 0, dp(8))
+   addView(page)
+  }
+
+  val brand = TextView(this).apply {
+   text = "COTG  /  SECURE BRIDGE"
+   textSize = 11f
+   letterSpacing = 0.16f
+   setTextColor(Color.rgb(116, 224, 204))
+   typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+   gravity = Gravity.END
+  }
+  page.addView(brand, fullWidth())
+  page.addView(space(12))
+
+  val hero = LinearLayout(this).apply {
+   orientation = LinearLayout.VERTICAL
+   setPadding(dp(20), dp(22), dp(20), dp(22))
+   background = rounded("#14243A", 24, "#24415A")
+   gravity = Gravity.END
+  }
+  hero.addView(TextView(this).apply {
+   text = "مساحة الربط الآمن"
+   textSize = 25f
+   setTextColor(Color.WHITE)
+   typeface = Typeface.create("sans-serif", Typeface.BOLD)
+   gravity = Gravity.END
+  }, fullWidth())
+  hero.addView(space(8))
+  hero.addView(TextView(this).apply {
+   text = "تحكّم واضح في اتصال مشروعك، مع صلاحيات قراءة محدودة ومراجعة كل طلب قبل معالجته."
+   textSize = 14f
+   setTextColor(Color.rgb(190, 205, 220))
+   gravity = Gravity.END
+   setLineSpacing(dp(3).toFloat(), 1f)
+  }, fullWidth())
+  hero.addView(space(16))
+  val version = TextView(this).apply {
+   text = "ANDROID COMPANION  •  v0.2.0"
+   textSize = 10f
+   letterSpacing = 0.08f
+   setTextColor(Color.rgb(116, 224, 204))
+   gravity = Gravity.END
+  }
+  hero.addView(version, fullWidth())
+  page.addView(hero, fullWidth())
+  page.addView(space(18))
+
+  page.addView(sectionTitle("حالة الجهاز"))
+  page.addView(space(9))
+  val statusCard = LinearLayout(this).apply {
+   orientation = LinearLayout.VERTICAL
+   setPadding(dp(16), dp(15), dp(16), dp(15))
+   background = rounded("#111E30", 18, "#26364A")
+  }
+  status = TextView(this).apply {
+   text = stateText()
+   textSize = 14f
+   setTextColor(Color.rgb(218, 228, 239))
+   gravity = Gravity.END
+   setLineSpacing(dp(5).toFloat(), 1f)
+  }
+  statusCard.addView(status, fullWidth())
+  page.addView(statusCard, fullWidth())
+  page.addView(space(20))
+
+  page.addView(sectionTitle("إجراءات الجهاز"))
+  page.addView(space(5))
+  page.addView(actionCard(
+   "01", "اختيار مجلد المشروع",
+   "حدد مجلد المشروع الذي يسمح التطبيق بقراءته فقط.",
+   "اختيار المجلد", "#1C9C8B"
+  ) { chooseFolder() })
+  page.addView(space(10))
+  page.addView(actionCard(
+   "02", "ربط هذا الجهاز",
+   "إنشاء هوية مستقلة وآمنة لهذا التطبيق.",
+   "بدء الاقتران", "#3978D4"
+  ) { askPairingCode() })
+  page.addView(space(10))
+  page.addView(actionCard(
+   "03", "فحص اتصال الخدمة",
+   "التحقق من استجابة Worker عبر اتصال HTTPS.",
+   "فحص الاتصال", "#566B88"
+  ) {
+   background {
+    val r = request("GET", "/health", null, null)
+    showMessage(if (r.optBoolean("ok")) "الخدمة متاحة وتستجيب." else "تعذر تأكيد جاهزية الخدمة: " + r.optString("error", "network_error"))
+   }
+  })
+  page.addView(space(10))
+  page.addView(actionCard(
+   "04", "معالجة طلب واحد",
+   "استلام طلب قراءة واحد وتنفيذه ثم إرسال النتيجة.",
+   "معالجة الطلب", "#7B61C9"
+  ) { processOne() })
+
+  page.addView(space(20))
+  val safety = LinearLayout(this).apply {
+   orientation = LinearLayout.VERTICAL
+   setPadding(dp(16), dp(14), dp(16), dp(14))
+   background = rounded("#182B2B", 16, "#28514C")
+  }
+  safety.addView(TextView(this).apply {
+   text = "حدود الأمان مفعّلة"
+   textSize = 14f
+   setTextColor(Color.rgb(137, 231, 205))
+   typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+   gravity = Gravity.END
+  }, fullWidth())
+  safety.addView(space(5))
+  safety.addView(TextView(this).apply {
+   text = "قراءة فقط  •  لا تنفيذ أوامر  •  لا تعديل أو حذف ملفات"
+   textSize = 12f
+   setTextColor(Color.rgb(190, 211, 207))
+   gravity = Gravity.END
+  }, fullWidth())
+  page.addView(safety, fullWidth())
+  page.addView(space(18))
+  page.addView(TextView(this).apply {
+   text = "COTG SECURE BRIDGE  ·  PRIVATE BY DESIGN"
+   textSize = 9f
+   letterSpacing = 0.12f
+   setTextColor(Color.rgb(105, 124, 146))
+   gravity = Gravity.CENTER
+  }, fullWidth())
+
+  setContentView(scroll)
  }
+
+ private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+ private fun fullWidth(): LinearLayout.LayoutParams =
+  LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+
+ private fun space(height: Int): View = View(this).apply {
+  layoutParams = LinearWidthParams(1, dp(height))
+ }
+
+ private fun sectionTitle(value: String): TextView = TextView(this).apply {
+  text = value
+  textSize = 17f
+  setTextColor(Color.WHITE)
+  typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+  gravity = Gravity.END
+ }
+
+ private fun rounded(fill: String, radius: Int, stroke: String): GradientDrawable =
+  GradientDrawable().apply {
+   setColor(Color.parseColor(fill))
+   cornerRadius = dp(radius).toFloat()
+   setStroke(dp(1), Color.parseColor(stroke))
+  }
+
+ private fun actionCard(
+  number: String,
+  title: String,
+  description: String,
+  action: String,
+  accent: String,
+  onClick: () -> Unit
+ ): LinearLayout {
+  val card = LinearLayout(this).apply {
+   orientation = LinearLayout.VERTICAL
+   setPadding(dp(15), dp(14), dp(15), dp(14))
+   background = rounded("#111E30", 18, "#26364A")
+   layoutDirection = View.LAYOUT_DIRECTION_RTL
+  }
+  val top = LinearLayout(this).apply {
+   orientation = LinearLayout.HORIZONTAL
+   gravity = Gravity.CENTER_VERTICAL
+  }
+  val badge = TextView(this).apply {
+   text = number
+   textSize = 11f
+   typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+   setTextColor(Color.parseColor(accent))
+   gravity = Gravity.CENTER
+   background = rounded("#1B2C42", 12, "#31465F")
+   setPadding(dp(11), dp(7), dp(11), dp(7))
+  }
+  top.addView(badge, LinearLayout.LayoutParams(dp(42), dp(34)))
+  val heading = TextView(this).apply {
+   text = title
+   textSize = 15f
+   setTextColor(Color.WHITE)
+   typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+   gravity = Gravity.END
+  }
+  top.addView(heading, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+   marginEnd = dp(10)
+  })
+  card.addView(top, fullWidth())
+  card.addView(space(7))
+  card.addView(TextView(this).apply {
+   text = description
+   textSize = 12f
+   setTextColor(Color.rgb(163, 180, 199))
+   gravity = Gravity.END
+  }, fullWidth())
+  card.addView(space(12))
+  val button = Button(this).apply {
+   text = action
+   textSize = 13f
+   isAllCaps = false
+   setTextColor(Color.WHITE)
+   background = rounded(accent, 12, accent)
+   minHeight = dp(46)
+   setPadding(dp(14), 0, dp(14), 0)
+   setOnClickListener { onClick() }
+  }
+  card.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)))
+  return card
+ }
+
+ private fun LinearWidthParams(width: Int, height: Int): LinearLayout.LayoutParams =
+  LinearLayout.LayoutParams(width, height)
 
  private fun stateText(): String {
   val folder = getSharedPreferences("bridge",0).contains("tree_uri")
