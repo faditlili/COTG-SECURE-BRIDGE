@@ -35,3 +35,22 @@ test("D1 migration adds a per-ticket table without modifying existing device or 
   assert.match(migration, /CREATE INDEX IF NOT EXISTS idx_pairing_tickets_expiry/);
   assert.doesNotMatch(migration, /DROP TABLE|DELETE FROM|ALTER TABLE devices|ALTER TABLE commands/i);
 });
+
+test("Worker rejects oversized or malformed JSON bodies before parsing endpoint payloads", async () => {
+  const worker = await read("worker.js");
+  assert.match(worker, /async function readJsonBody\(request, maxBytes\)/);
+  assert.match(worker, /readJsonBody\(request, 64 \* 1024\)/);
+  assert.match(worker, /readJsonBody\(request, 2048\)/);
+  assert.match(worker, /readJsonBody\(request, 1024\)/);
+  assert.match(worker, /readJsonBody\(request, 128 \* 1024\)/);
+  assert.match(worker, /TextDecoder\("utf-8", \{ fatal: true \}\)/);
+  assert.match(worker, /request_too_large/);
+});
+
+test("pairing tickets remain separate from the owner code and have bounded lifetimes", async () => {
+  const worker = await read("worker.js");
+  assert.match(worker, /pairing_ticket: ticket/);
+  assert.match(worker, /digest\(ticket\)/);
+  assert.match(worker, /10 \* 60 \* 1000/);
+  assert.doesNotMatch(worker, /INSERT INTO pairing_tickets[^\n]*PAIRING_CODE/);
+});
