@@ -189,3 +189,12 @@ test("OAuth readiness requires the provider OAUTH_KV binding and independent own
   assert.ok(config.includes('binding = "DB"'));
   assert.ok(config.includes("REPLACE_WITH_REAL_OAUTH_KV_NAMESPACE_ID"));
 });
+
+test("MCP advertises and enforces bridge:read using the verified OAuth auth context", async () => {
+  const worker = await read("worker.js");
+  const security = await read("src/security.js");
+  assert.match(worker, /requiredScopes:\s*\["bridge:read"\]/);
+  assert.match(worker, /handleMcp\(request, this\.env, this\.ctx\.props, this\.ctx\.auth\)/);
+  assert.match(worker, /hasRequiredScopes\(auth, \["bridge:read"\]\)/);
+  assert.match(security, /export function hasRequiredScopes\(auth, requiredScopes\)/);
+});
