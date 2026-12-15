@@ -107,13 +107,17 @@ class MainActivity : Activity() {
    val cmd=poll.optJSONObject("command")
    if(cmd==null) return@background showMessage("لا توجد طلبات معلقة.")
    val id=cmd.optLong("id")
+   val leaseToken=cmd.optString("lease_token")
+   if(id<1 || !Regex("^[a-f0-9]{64}$").matches(leaseToken)) {
+    return@background showMessage("بيانات حجز المهمة غير صالحة؛ لم يتم تنفيذها.")
+   }
    try {
     val result=executeReadCommand(cmd)
-    val ack=request("POST","/result",JSONObject().put("command_id",id).put("status","done").put("result",result),headers)
+    val ack=request("POST","/result",JSONObject().put("command_id",id).put("lease_token",leaseToken).put("status","done").put("result",result),headers)
     require(ack.optBoolean("ok")) { ack.optString("error","result_ack_failed") }
     showMessage("اكتمل الطلب رقم "+id)
    } catch(e:Exception) {
-    request("POST","/result",JSONObject().put("command_id",id).put("status","failed").put("error",(e.message ?: "operation_failed").take(500)),headers)
+    request("POST","/result",JSONObject().put("command_id",id).put("lease_token",leaseToken).put("status","failed").put("error",(e.message ?: "operation_failed").take(500)),headers)
     showMessage("تعذر تنفيذ الطلب رقم "+id)
    }
   }
