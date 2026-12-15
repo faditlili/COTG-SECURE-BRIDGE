@@ -32,13 +32,16 @@ ChatGPT يتصل بخادم MCP المحمي بـ OAuth. Worker يضع أوام�
 ## أفعال ممنوعة في الإصدار الأول
 لا أوامر Shell، ولا Git، ولا Gradle، ولا تشغيل اختبارات عن بعد، ولا كتابة، ولا حذف، ولا تعديل إعدادات الجهاز.
 
-## قبل النشر
-- لا تنشر حتى تنشئ KV namespace حقيقياً وتربطه باسم `OAUTH_KV`، وتضبط `MCP_OWNER_CODE`، وتتحقق من `global_fetch_strictly_public` في إعداد Worker الحي.
+## حالة البنية قبل نشر الكود الحالي
+- تم إنشاء KV namespace إنتاجية مخصصة وربطها باسم `OAUTH_KV`.
+- تم ضبط `PAIRING_CODE` و`MCP_OWNER_CODE` كسرّين منفصلين، وتم ضبط `global_fetch_strictly_public` في Worker الحي.
+- Workers Observability مفعّل مع عدم حفظ logs/traces بشكل دائم.
+- مع ذلك، مصدر Worker المنشور لا يزال أقدم من مصدر `main` ولا يحتوي OAuth/MCP الحالي؛ لا تعتبر الخدمة جاهزة حتى نشر الحزمة المجمعة واختبارها.
 - اختبر OAuth discovery وPKCE وCIMD وresource audience وrefresh/revocation.
 - اختبر رفض محاولات المالك الخاطئة، وانتهاء nonce، وتكرار nonce.
-- اختبر كل أداة على Worker وD1 منفصلين عن الإنتاج.
+- اختبر كل أداة على Worker وD1 منفصلين عن الإنتاج قبل الاعتماد.
 - CORS واسع على واجهات الجهاز ليس حاجز مصادقة؛ الاعتماد على device token وOAuth مع TLS.
-- لا تطبق تغييرات على D1 الإنتاجية ولا تنشر Worker دون موافقة منفصلة.
+- migrations `0002` إلى `0006` مطبقة على D1 الإنتاجية؛ لا تعِد تشغيلها.
 
 
 ## عميل إضافة CodeOnTheGo
