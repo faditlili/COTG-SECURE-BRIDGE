@@ -44,7 +44,7 @@ class MainActivity : Activity() {
  private fun stateText(): String {
   val folder = getSharedPreferences("bridge",0).contains("tree_uri")
   val device = try { JSONObject(secrets.load(this) ?: "{}").optString("device_id") } catch (_: Exception) { "" }
-  return "COTG Secure Bridge 0.1.0\nالمجلد: " + (if(folder) "مختار" else "غير مختار") + "\nالجهاز: " + (if(device.isNotBlank()) "مرتبط" else "غير مرتبط") + "\nالصلاحية: قراءة فقط"
+  return "COTG Secure Bridge 0.2.0\nالمجلد: " + (if(folder) "مختار" else "غير مختار") + "\nالجهاز: " + (if(device.isNotBlank()) "مرتبط" else "غير مرتبط") + "\nالصلاحية: قراءة فقط"
  }
 
  private fun chooseFolder() { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),4101) }
