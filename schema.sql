@@ -45,6 +45,7 @@ CREATE TABLE commands (
 );
 
 CREATE INDEX idx_commands_queue ON commands(device_id, status, id);
+CREATE INDEX idx_commands_lease ON commands(device_id, status, lease_expires_at, id);
 
 INSERT INTO pairing_state (id, used)
 VALUES (1, 0)
