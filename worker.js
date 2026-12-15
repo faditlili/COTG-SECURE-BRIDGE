@@ -325,18 +325,30 @@ async function authorize(request, env) {
   }
 
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  const attemptsKey = "cotg:oauth:attempts:" + await digest(ip);
-  const attempts = Number(await env.OAUTH_KV.get(attemptsKey)) || 0;
-  if (attempts >= 5) return text("Too many attempts. Wait 15 minutes and restart authorization.", 429);
+  const attemptsKey = await digest(ip);
+  const attemptsNow = new Date().toISOString();
+  const attemptsRow = await env.DB.prepare(
+    "SELECT attempts,window_expires_at FROM oauth_attempts WHERE ip_hash=?"
+  ).bind(attemptsKey).first();
+  if (attemptsRow && attemptsRow.window_expires_at > attemptsNow && attemptsRow.attempts >= 5) {
+    return text("Too many attempts. Wait 15 minutes and restart authorization.", 429);
+  }
 
   const submittedCode = form.get("owner_code");
   const validCode = typeof submittedCode === "string" &&
     await constantTimeEqual(submittedCode, env.MCP_OWNER_CODE);
   if (!validCode) {
-    await env.OAUTH_KV.put(attemptsKey, String(attempts + 1), { expirationTtl: 900 });
+    const windowExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+    await env.DB.prepare(
+      "INSERT INTO oauth_attempts (ip_hash,attempts,window_expires_at,updated_at) VALUES (?,1,?,?) " +
+      "ON CONFLICT(ip_hash) DO UPDATE SET " +
+      "attempts=CASE WHEN oauth_attempts.window_expires_at<=? THEN 1 ELSE oauth_attempts.attempts+1 END, " +
+      "window_expires_at=CASE WHEN oauth_attempts.window_expires_at<=? THEN excluded.window_expires_at ELSE oauth_attempts.window_expires_at END, " +
+      "updated_at=excluded.updated_at"
+    ).bind(attemptsKey, windowExpiresAt, attemptsNow, attemptsNow, attemptsNow).run();
     return text("Owner code is incorrect. Restart authorization from ChatGPT.", 401);
   }
-  await env.OAUTH_KV.delete(attemptsKey);
+  await env.DB.prepare("DELETE FROM oauth_attempts WHERE ip_hash=?").bind(attemptsKey).run();
 
   const grantedScopes = oauthRequest.scope.filter((scope) => scope === "bridge:read");
   if (!grantedScopes.includes("bridge:read")) {
