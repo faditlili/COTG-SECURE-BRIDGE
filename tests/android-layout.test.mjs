@@ -145,3 +145,10 @@ test("standalone and IDE readers block PGP private keys and credential assignmen
     assert.ok(source.includes("access[_-]?token"));
   }
 });
+
+test("both pairing dialogs explain the minimum pairing-secret length", async () => {
+  const app = await readAndroid("app/src/main/java/com/cotg/securebridge/MainActivity.kt");
+  const plugin = await readAndroid("plugin/src/main/java/com/cotg/securebridge/PluginWorkerBridge.kt");
+  assert.ok(app.includes("32 محرفاً أو أكثر"));
+  assert.ok(plugin.includes("32 محرفاً أو أكثر"));
+});
