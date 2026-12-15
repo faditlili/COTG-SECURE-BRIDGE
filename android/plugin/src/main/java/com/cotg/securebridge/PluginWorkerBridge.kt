@@ -199,8 +199,13 @@ internal class PluginWorkerBridge(
     /** Lists only editor-open files; it never enumerates the project filesystem. */
     private fun listOpenFiles(service: ProjectReadService, directory: String): JSONObject {
         require(directory.length <= ProjectReadService.MAX_PATH_LENGTH) { "unsafe_path" }
-        require(!directory.startsWith("/") && !directory.contains('\\') &&
-            !directory.split('/').any { it == "." || it == ".." || it.startsWith(".") }) { "unsafe_path" }
+        require(
+            !directory.startsWith("/") &&
+                !directory.contains('\\') &&
+                !directory.contains(':') &&
+                directory.none { it.code < 0x20 || it.code == 0x7f } &&
+                !directory.split('/').any { it == "." || it == ".." || it.startsWith(".") }
+        ) { "unsafe_path" }
         val prefix = if (directory.isEmpty()) "" else "$directory/"
         val entries = LinkedHashMap<String, String>()
         service.listOpenFiles().forEach { file ->
