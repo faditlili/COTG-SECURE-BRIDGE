@@ -3,7 +3,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="COTG Secure Bridge"
+        android:label="fedi"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
 
