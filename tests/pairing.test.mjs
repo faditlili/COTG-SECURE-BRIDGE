@@ -147,3 +147,8 @@ test("MCP and OAuth reject media types with invalid suffixes while allowing para
   assert.ok(!worker.includes('contentType.toLowerCase().includes("application/json")'));
   assert.ok(!worker.includes('contentType.toLowerCase().startsWith("application/x-www-form-urlencoded")'));
 });
+
+test("pairing endpoint requires a high-entropy secret of at least 32 characters", async () => {
+  const worker = await read("worker.js");
+  assert.match(worker, /typeof env\\.PAIRING_CODE !== "string" \\|\\| env\\.PAIRING_CODE\\.length < 32/);
+});
