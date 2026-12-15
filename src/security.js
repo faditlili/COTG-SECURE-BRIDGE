@@ -40,7 +40,7 @@ export function safeRelativePath(value, allowRoot = false) {
 
   const parts = value.split("/");
   return parts.every((part) => {
-    if (!part || part === "." || part === ".." || part.startsWith(".")) return false;
+    if (!part || part.trim().length === 0 || part === "." || part === ".." || part.startsWith(".")) return false;
     if (RESERVED_SEGMENTS.has(part.toLowerCase())) return false;
     if (isSensitiveFileName(part)) return false;
     return true;
