@@ -191,7 +191,7 @@ class MainActivity : Activity() {
   LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
 
  private fun space(height: Int): View = View(this).apply {
-  layoutParams = LinearWidthParams(1, dp(height))
+  layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(height))
  }
 
  private fun sectionTitle(value: String): TextView = TextView(this).apply {
@@ -269,9 +269,6 @@ class MainActivity : Activity() {
   card.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)))
   return card
  }
-
- private fun LinearWidthParams(width: Int, height: Int): LinearLayout.LayoutParams =
-  LinearLayout.LayoutParams(width, height)
 
  private fun stateText(): String {
   val folder = getSharedPreferences("bridge",0).contains("tree_uri")
