@@ -294,8 +294,8 @@ async function handleMcp(request, env, authProps) {
 }
 
 async function authorize(request, env) {
-  if (typeof env.MCP_OWNER_CODE !== "string" || env.MCP_OWNER_CODE.length < 32) {
-    return text("OAuth setup is incomplete. Configure MCP_OWNER_CODE as a secret of at least 32 characters.", 503);
+  if (typeof env.MCP_OWNER_CODE !== "string" || env.MCP_OWNER_CODE.length < 32 || !env.OAUTH_KV) {
+    return text("OAuth setup is incomplete. Configure OAUTH_KV and MCP_OWNER_CODE (at least 32 characters).", 503);
   }
   const url = new URL(request.url);
 
