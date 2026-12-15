@@ -63,7 +63,7 @@ test("Content-Length guard parses decimal byte counts", async () => {
 
 test("device and MCP endpoints answer CORS preflight requests", async () => {
   const worker = await read("worker.js");
-  assert.match(worker, /async function handleMcp\(request, env, authProps\) \{\s*if \(request\.method === "OPTIONS"\)/);
+  assert.match(worker, /async function handleMcp\(request, env, authProps, auth\) \{\s*if \(request\.method === "OPTIONS"\)/);
   assert.match(worker, /async function handleDeviceApi\(request, env\) \{\s*if \(request\.method === "OPTIONS"\)/);
 });
 
