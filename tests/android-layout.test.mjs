@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { access, readFile } from "node:fs/promises";
+
+const androidRoot = new URL("../android/", import.meta.url);
+const readAndroid = (path) => readFile(new URL(path, androidRoot), "utf8");
+
+test("standalone APK manifest owns the launcher and contains no plugin metadata", async () => {
+  const manifest = await readAndroid("app/src/main/AndroidManifest.xml");
+  assert.match(manifest, /android:name="\.MainActivity"/);
+  assert.match(manifest, /android\.intent\.action\.MAIN/);
+  assert.match(manifest, /android\.intent\.category\.LAUNCHER/);
+  assert.doesNotMatch(manifest, /plugin\./);
+});
+
+test("CGP manifest owns plugin metadata and has no launcher activity", async () => {
+  const manifest = await readAndroid("plugin/src/main/AndroidManifest.xml");
+  assert.match(manifest, /plugin\.id/);
+  assert.match(manifest, /plugin\.main_class/);
+  assert.match(manifest, /plugin\.permissions/);
+  assert.doesNotMatch(manifest, /android\.intent\.action\.MAIN|android\.intent\.category\.LAUNCHER/);
+});
+
+test("Gradle keeps the standalone and plugin application modules isolated", async () => {
+  const settings = await readAndroid("settings.gradle.kts");
+  const appBuild = await readAndroid("app/build.gradle.kts");
+  const pluginBuild = await readAndroid("plugin/build.gradle.kts");
+
+  assert.match(settings, /include\(":app",\s*":plugin"\)/);
+  assert.doesNotMatch(appBuild, /pluginBuilder|com\.itsaky\.androidide:plugin-api/);
+  assert.match(pluginBuild, /id\("com\.itsaky\.androidide\.plugins\.build"\)/);
+  assert.match(pluginBuild, /com\.itsaky\.androidide:plugin-api/);
+  assert.match(pluginBuild, /applicationId = "com\.cotg\.securebridge"/);
+});
+
+test("IDE-only implementation files exist only in the plugin module", async () => {
+  const pluginFiles = [
+    "BridgePlugin.kt",
+    "BridgeSettingsFragment.kt",
+    "PluginDeviceStore.kt",
+    "PluginWorkerBridge.kt",
+    "ProjectReadService.kt",
+  ];
+
+  for (const file of pluginFiles) {
+    await access(new URL("plugin/src/main/java/com/cotg/securebridge/" + file, androidRoot));
+    await assert.rejects(
+      access(new URL("app/src/main/java/com/cotg/securebridge/" + file, androidRoot)),
+      { code: "ENOENT" },
+    );
+  }
+});
+
+test("plugin module reuses the existing day and night icon assets", async () => {
+  await access(new URL("app/src/main/assets/icon_day.png", androidRoot));
+  await access(new URL("app/src/main/assets/icon_night.png", androidRoot));
+  const build = await readAndroid("plugin/build.gradle.kts");
+  assert.match(build, /assets\.srcDir\("\.\.\/app\/src\/main\/assets"\)/);
+});
